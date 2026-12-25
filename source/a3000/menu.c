@@ -100,7 +100,8 @@ static void _Say(const char *format,...) {
     va_end(args);
 }
 
-static void _Reset(void) { _Close();INPRestart(); }
+static void _Reset(void) { _Close();INPRestart(false); }
+static void _StartDisk(void) { _Close();INPRestart(true); }
 static void _PressReset(void) { _Close();ARCPressReset(); }
 
 static const char *_Last(const char *name) {                                        // Without its directory
@@ -140,6 +141,7 @@ static void _Browse1(void) { _Browse(1); }
 
 static const ITEM items[] = {
     { "Restart",NULL,NULL,_Reset },
+    { "Start the disk",NULL,NULL,_StartDisk },
     { "RISC OS",_System,_ChangeSystem,NULL },
     { "Memory",_Memory,_ChangeMemory,NULL },
     { "RESET button",NULL,NULL,_PressReset },

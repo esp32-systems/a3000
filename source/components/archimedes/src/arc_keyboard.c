@@ -146,7 +146,7 @@ void KEEPINRAM(KEYUpdate)(int64_t now) {
 
 #define DOWN_FRAMES     (2)
 #define KEY_FRAMES      (4)
-#define LINE_FRAMES     (12)                                                        // After Return
+#define LINE_FRAMES     (12)                                                        // After Return, or F12, which is \f
 
 static char typing[2048];
 static int typeAt = -1,typeFrame = 0;                                               // -1 : not typing
@@ -159,10 +159,10 @@ void KEYType(const char *text) {
 bool KEYIsTyping(void) { return typeAt >= 0; }
 
 static uint8_t _Key(char c,bool *isShifted) {
-    static const char plain[] = "1234567890-=[];'\\,./` \n",shifted[] = "!@#$%^&*()_+{}:\"|<>?~";
+    static const char plain[] = "1234567890-=[];'\\,./` \n\f",shifted[] = "!@#$%^&*()_+{}:\"|<>?~";
     static const uint8_t keys[] = {
         KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_MINUS,KEY_EQUAL,KEY_LEFTBRACE,KEY_RIGHTBRACE,KEY_SEMICOLON,
-        KEY_APOSTROPHE,KEY_BACKSLASH,KEY_COMMA,KEY_DOT,KEY_SLASH,KEY_GRAVE,KEY_SPACE,KEY_ENTER
+        KEY_APOSTROPHE,KEY_BACKSLASH,KEY_COMMA,KEY_DOT,KEY_SLASH,KEY_GRAVE,KEY_SPACE,KEY_ENTER,KEY_F12
     };
     *isShifted = c >= 'A' && c <= 'Z';
     if (*isShifted) return KEY_A + c - 'A';
@@ -180,7 +180,7 @@ static void _Type(void) {
     const char c = typing[typeAt];
     if (c == '\0') { typeAt = -1;return; }
     if (typeFrame < DOWN_FRAMES) typedKey = _Key(c,&typedShift);
-    if (++typeFrame >= ((c == '\n') ? LINE_FRAMES : KEY_FRAMES)) { typeFrame = 0;typeAt++; }
+    if (++typeFrame >= ((c == '\n' || c == '\f') ? LINE_FRAMES : KEY_FRAMES)) { typeFrame = 0;typeAt++; }
 }
 
 // *******************************************************************************************

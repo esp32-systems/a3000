@@ -14,5 +14,5 @@
 void INPInitialise(void);
 void INPUpdate(void);                                                               // All the time,
 void INPFrame(void);                                                                // and after each frame
-void INPRestart(void);                                                              // Turn it off and on
+void INPRestart(bool startsDisk);                                                     // Turn it off and on
 void INPTypeWhenReady(const char *text);                                            // \\n in it is RETURN

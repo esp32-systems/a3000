@@ -91,7 +91,7 @@ bool IOCKeyboardByte(uint8_t byte) {
 static uint8_t _Control(void) {
     uint8_t lines = ioc.control | 0x18;
     if (!CMOSData()) lines &= ~0x01;
-    lines = DSKIsReady() ? lines & ~0x04 : lines | 0x04;
+    if (!DSKIsReady()) lines &= ~0x04;
     return lines | 0x40 | (ioc.isFlyback ? 0x80 : 0);
 }
 

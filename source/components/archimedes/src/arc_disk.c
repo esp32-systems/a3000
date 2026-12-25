@@ -31,9 +31,8 @@
 #define TRACKS          (80)
 #define MOST_TRACKS     (84)
 #define SAVE_FRAMES     (50)
-#define USUAL_SIZE      (819200)
 #define LARGE_SIZE      (655360)
-#define MOST_SIZE       (MOST_TRACKS * 2 * 10 * 512)
+#define MOST_SIZE       (MOST_TRACKS * 2 * 5 * 1024)
 
 #define LATCHA_SIDE     (0x10)
 #define LATCHA_MOTOR    (0x20)
@@ -45,6 +44,7 @@ static const FORMAT adfs = { 5,1024,3,0 },adfsL = { 16,256,1,0 };
 
 static char where[ARC_DRIVES][FS_MAXFILENAMESIZE+1];
 static FORMAT format[ARC_DRIVES];
+static bool hasChanged[ARC_DRIVES] = { true,true };                                 // Until the head moves with a disk in it
 
 const char *DSKWhere(int drive) { return where[drive]; }
 bool DSKIsBusy(void) { return FDCIsBusy(&arc.fdc); }
@@ -136,7 +136,8 @@ static int _FindFormat(const uint8_t *data,int size,FORMAT *f,int *tracks) {
     const bool isL = size <= LARGE_SIZE && (size == LARGE_SIZE || memcmp(data + 0x201,"Hugo",4) == 0);
     if (isL && memcmp(data + 0x401,"Hugo",4) != 0 && memcmp(data + 0x401,"Nick",4) != 0) { *f = adfsL;return 2; }
     *f = adfs;
-    return (size <= USUAL_SIZE) ? 2 : 0;
+    if (size / (2 * 5 * 1024) > TRACKS) *tracks = size / (2 * 5 * 1024);            // (Some have a few more.)
+    return 2;
 }
 
 static void _Save(int drive) {
@@ -193,7 +194,7 @@ bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size) {
     if (FDCIsBusy(&arc.fdc)) FDCReset(&arc.fdc);                                    // (It has a pointer to the old one.)
     free(d->data);
     *d = new;
-    format[drive] = f;
+    format[drive] = f;hasChanged[drive] = true;
     snprintf(where[drive],sizeof(where[drive]),"%s",name);
     DSKLatch();
     return true;
@@ -231,6 +232,7 @@ void DSKSave(void) { for (int i = 0;i < ARC_DRIVES;i++) _Save(i); }
 
 static void KEEPINRAM(_Lines)(void) {
     IOCSetF(FIQ_DRQ,arc.fdc.request);IOCSetF(FIQ_INTRQ,arc.fdc.interrupt);
+    IOCSetB(IRQB_CHANGED,arc.fdc.drive < ARC_DRIVES && hasChanged[arc.fdc.drive]);
 }
 
 void DSKReset(void) {
@@ -272,6 +274,8 @@ uint8_t KEEPINRAM(DSKRead)(int reg) {
 }
 
 void KEEPINRAM(DSKWrite)(int reg,uint8_t data) {
-    FDCWrite(&arc.fdc,reg,data,ARCNow() / US);
+    FDC *f = &arc.fdc;
+    FDCWrite(f,reg,data,ARCNow() / US);
+    if (reg == 0 && data < 0x80 && f->drive < ARC_DRIVES && f->disk[f->drive].data != NULL) hasChanged[f->drive] = false;
     _Lines();
 }

@@ -22,13 +22,16 @@
 
 #define CTRL            (0x11)                                                      // Either
 #define READY_FRAMES    (250)                                                       // With the disk quiet for this long, it is ready for keys.
+#define START_FRAMES    (1100)                                                      // RISC OS 3 has its desktop by then.
 #define DELETE_FRAMES   (400)
+#define SHIFT_FRAMES    (350)
 #define DEAD            (64)                                                        // A stick this near its middle is there
 
 static volatile bool resetWanted = false,turboWanted = false;
 static char *toType = NULL;
-static int waitFrames = 0,resetFrames = 0;
+static int waitFrames = 0,startFrames = 0,resetFrames = 0;
 static bool isNew = false;                                                          // It has no settings yet.
+static bool isStarting = false;
 
 static void _KeyChanged(uint8_t code,uint8_t modifiers,bool isDown) {               // (This is in the keyboard's task.)
     if (!isDown || MENKey(code)) return;
@@ -43,22 +46,33 @@ void INPTypeWhenReady(const char *text) {
     toType = strdup(text);
     waitFrames = 0;
     char *to = toType;
-    for (const char *p = text;*p != '\0' && toType != NULL;p++) if (p[0] == '\\' && p[1] == 'n') { *to++ = '\n';p++; } else *to++ = *p;
+    for (const char *p = text;*p != '\0' && toType != NULL;p++) if (p[0] == '\\' && (p[1] == 'n' || p[1] == 'f')) { *to++ = (*++p == 'n') ? '\n' : '\f'; } else *to++ = *p;
     if (toType != NULL) *to = '\0';
 }
 
-void INPRestart(void) {
+/**
+ * @param[in]  startsDisk  With SHIFT held, RISC OS starts the disk
+ */
+void INPRestart(bool startsDisk) {
     free(toType);toType = NULL;
     ARCReset();
     isNew = !CMOSLoad(SETCMOSName());                                               // With Delete held, RISC OS makes its settings the usual ones.
-    resetFrames = 0;
-    KEYHold(isNew ? KEY_DELETE : 0);
+    resetFrames = startFrames = 0;
+    isStarting = startsDisk;
+    KEYHold(isNew ? KEY_DELETE : isStarting ? KEY_LEFTSHIFT : 0);
 }
 
 void INPFrame(void) {
-    if (isNew && ++resetFrames == DELETE_FRAMES) { isNew = false;KEYHold(0); }
-    waitFrames = (DSKIsBusy() || isNew) ? 0 : waitFrames + 1;
-    if (toType == NULL || waitFrames < READY_FRAMES) return;
+    if (isNew && ++resetFrames == DELETE_FRAMES) {
+        CMOSSave();
+        isNew = false;KEYHold(0);
+        if (isStarting) { ARCReset();KEYHold(KEY_LEFTSHIFT); }
+        resetFrames = 0;
+    }
+    if (isStarting && !isNew && ++resetFrames == SHIFT_FRAMES) { isStarting = false;KEYHold(0); }
+    waitFrames = (DSKIsBusy() || isNew || isStarting) ? 0 : waitFrames + 1;
+    startFrames = isNew ? 0 : startFrames + 1;
+    if (toType == NULL || waitFrames < READY_FRAMES || startFrames < START_FRAMES) return;
     KEYType(toType);
     free(toType);toType = NULL;
 }
@@ -73,5 +87,5 @@ void INPUpdate(void) {
     }
     KEYSetJoystick(bits);
     if (turboWanted) { turboWanted = false;ARCSetTurbo(!ARCGetTurbo()); }
-    if (resetWanted) { resetWanted = false;INPRestart(); }
+    if (resetWanted) { resetWanted = false;INPRestart(false); }
 }

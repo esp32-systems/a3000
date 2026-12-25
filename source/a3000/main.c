@@ -22,7 +22,7 @@
 //          -dump <file>        Save the RAM when it closes
 //          -samples <file>     Save the sound : 16 bits, two channels, 48000Hz
 //          -debug              Start stopped, in the debugger (Scroll Lock)
-//          -type <text>        Type this once it has started. \n is ENTER
+//          -type <text>        Type this once it has started. \n is Return, and \f F12
 //
 
 #include "a3000.h"
@@ -140,7 +140,7 @@ int MAINPROGRAM(void) {
     _Options();
     if (hasSound && samples == NULL) SNDSetSource(AUDFill);
     if (loadFile != NULL && !_Load()) return 1;
-    INPRestart();
+    INPRestart(loadFile != NULL);
     if (typeText != NULL) INPTypeWhenReady(typeText);
     if (speed >= 0) ARCSetSpeed(speed);
     LOG("A3000 started");

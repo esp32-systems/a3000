@@ -63,6 +63,7 @@ typedef struct {
 #define IRQA_FORCE      (0x80)
 #define IRQB_SOUND      (0x02)
 #define IRQB_SERIAL     (0x04)
+#define IRQB_CHANGED    (0x10)                                                      // A disk has been taken out, or put in
 #define IRQB_KEY_SENT   (0x40)
 #define IRQB_KEY_IN     (0x80)
 #define FIQ_DRQ         (0x01)                                                      // The disk controller's
