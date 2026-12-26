@@ -38,6 +38,7 @@
 #define QUEUE           (64)
 #define BUTTON_KEYS     (0x70)                                                      // Left, middle, right
 #define MOST_MOVE       (63)
+#define MOUSE_SCALE     (2)                                                         // A PC's mouse says twice as much, for as far.
 
 static const uint8_t keyMap[][2] = {                                                // The PC's, then the row and column
     { KEY_ESC,0x00 },{ KEY_F1,0x01 },{ KEY_F2,0x02 },{ KEY_F3,0x03 },{ KEY_F4,0x04 },
@@ -92,6 +93,13 @@ void KEYReset(void) {
 static void _Send(uint8_t byte) { if (kbd.bytesIn - kbd.bytesOut < QUEUE) kbd.bytes[kbd.bytesIn++ % QUEUE] = byte; }
 static void _SendPair(uint8_t first,uint8_t second) { _Send(first);kbd.second = second;kbd.isHalfSent = true; }
 
+static int _Move(int *left) {
+    int n = *left / MOUSE_SCALE;
+    n = (n < -MOST_MOVE) ? -MOST_MOVE : (n > MOST_MOVE) ? MOST_MOVE : n;
+    *left -= n * MOUSE_SCALE;
+    return n;
+}
+
 /**
  * @brief      Start on the next key or move, if the A3000 is ready for it.
  */
@@ -101,10 +109,8 @@ static void _NextPair(void) {
         const uint16_t e = kbd.events[kbd.eventsOut++ % QUEUE];
         const uint8_t kind = (e & 0x100) ? 0xD0 : 0xC0;
         _SendPair(kind | ((e >> 4) & 15),kind | (e & 15));
-    } else if (kbd.wantsMouse && (kbd.moveX != 0 || kbd.moveY != 0)) {
-        const int x = (kbd.moveX < -MOST_MOVE) ? -MOST_MOVE : (kbd.moveX > MOST_MOVE) ? MOST_MOVE : kbd.moveX;
-        const int y = (kbd.moveY < -MOST_MOVE) ? -MOST_MOVE : (kbd.moveY > MOST_MOVE) ? MOST_MOVE : kbd.moveY;
-        kbd.moveX -= x;kbd.moveY -= y;
+    } else if (kbd.wantsMouse && (kbd.moveX / MOUSE_SCALE != 0 || kbd.moveY / MOUSE_SCALE != 0)) {
+        const int x = _Move(&kbd.moveX),y = _Move(&kbd.moveY);
         _SendPair(x & 0x7F,y & 0x7F);
     }
 }
@@ -124,7 +130,7 @@ void KEYReceive(uint8_t byte) {
         return;
     }
     if (byte == WHICH) _Send(WHICH_ANSWER);
-    else if (byte == MOUSE_NOW) { if (!kbd.isHalfSent && !kbd.isWaiting) { _SendPair(kbd.moveX & 0x7F,kbd.moveY & 0x7F);kbd.moveX = kbd.moveY = 0; } }
+    else if (byte == MOUSE_NOW) { if (!kbd.isHalfSent && !kbd.isWaiting) { const int x = _Move(&kbd.moveX);_SendPair(x & 0x7F,_Move(&kbd.moveY) & 0x7F); } }
     else if (byte >= 0x30 && byte <= 0x33) { kbd.wantsKeys = (byte & 1) != 0;kbd.wantsMouse = (byte & 2) != 0;kbd.isHalfSent = kbd.isWaiting = false; }
     else if (byte == GO_ON) { if (kbd.isHalfSent) { _Send(kbd.second);kbd.isHalfSent = false;kbd.isWaiting = true; } }
     else if ((byte & 0xF0) == 0x40) _Send(0xE0 | (byte & 15));
@@ -204,7 +210,6 @@ void KEYHold(uint8_t usbKey) { held = usbKey; }
 
 void KEYScan(void) {
     static int32_t lastX = 0,lastY = 0;
-    static bool isMouseKnown = false;
     bool now[128];
     memset(now,0,sizeof(now));
     _Type();
@@ -221,7 +226,7 @@ void KEYScan(void) {
         kbd.events[kbd.eventsIn++ % QUEUE] = k | (now[k] ? 0 : 0x100);
     }
     if (HIDGetMouseMovement(&x,&y)) {
-        if (isMouseKnown && kbd.wantsMouse) { kbd.moveX += x - lastX;kbd.moveY -= y - lastY; }
-        isMouseKnown = true;lastX = x;lastY = y;
+        if (kbd.isReady) { kbd.moveX += x - lastX;kbd.moveY -= y - lastY; }
+        lastX = x;lastY = y;
     }
 }
