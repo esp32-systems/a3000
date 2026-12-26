@@ -23,6 +23,6 @@
 
 ## On the board
 
-It keeps to full speed. Star Fighter 3000 is the most that it was given : up to 93% of a core, and then it draws 46 of the 50 frames.
+It keeps to full speed. Star Fighter 3000 is the most that it was given : up to 93% of a core, and then it draws 46 of the 50 frames. The later models' processor is half as fast again : SWIV on an A3010 needs all of the core, and only just keeps up.
 
 "Drive empty" was seen once, after a disk was changed and the A3000 was reset. It didn't happen again in about a hundred tries.

@@ -52,3 +52,7 @@ At full speed, 50 frames a second.
 | Pacmania | 47% to 85% |
 | Star Fighter 3000 | 51% to 93%. It draws 46 frames or more |
 | Star Fighter 3000, flat out | 1.42 times real speed |
+| A3010, the desktop | 53% |
+| A3010, a 1.6M disk being used | 66% |
+| A3010, SWIV | All of it. It draws 47 to 49 frames, and is 0.99 to 1.00 times real speed |
+| A3010 with VGA, the desktop | 74%, and it has 57 frames a second |
