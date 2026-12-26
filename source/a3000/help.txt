@@ -3,6 +3,7 @@ Options :
   -0 or -1 <path>  a disk on the storage, in that drive
   -hard <path>     a hard disk on the storage (.hdf)
   -model <name>    a3000, a3010, a3020 or a4000
+  -vga             a later model has a VGA monitor, and not a television
   -memory <k>      1024, 2048 or 4096
   -riscos <n>      3 (3.11), or 2 (2.01)
   -turbo           the ARM as fast as it will go

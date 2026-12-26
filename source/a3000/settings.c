@@ -53,6 +53,7 @@ static const struct {
     void (*set)(int value);
 } settings[] = {
     { "model",0,ARC_MODELS - 1,ARCGetModel,ARCSetModel },
+    { "vga",0,1,ARCGetVGA,ARCSetVGA },
     { "memory",1024,4096,ARCGetMemory,ARCSetMemory },
     { "riscos",2,3,ARCGetSystem,ARCSetSystem },
     { "turbo",0,1,_GetTurbo,_SetTurbo },

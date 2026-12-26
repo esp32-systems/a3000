@@ -59,6 +59,7 @@ static void _Options(void) {
         #ifdef CPU_DEBUGGER
         if (strcmp(option,"-debug") == 0) DBGStartStopped();
         #endif
+        if (strcmp(option,"-vga") == 0) ARCSetVGA(true);
         if (strcmp(option,"-turbo") == 0) ARCSetTurbo(true);
         if (value == NULL) continue;
         if (strcmp(option,"-model") == 0) for (int m = 0;m < ARC_MODELS;m++) if (strcasecmp(value,ARCModelName(m)) == 0) ARCSetModel(m);

@@ -148,6 +148,8 @@ const char *ARCMissingROMs(void);                                               
 void ARCSetModel(int model);                                                        // From the next reset
 int ARCGetModel(void);
 const char *ARCModelName(int model);
+void ARCSetVGA(int on);                                                             // The later models' monitor, or it is a television
+int ARCGetVGA(void);
 bool ARCHasIDE(void);                                                               // Of its own
 void ARCSetMemory(int k);                                                           // 1024, 2048 or 4096, from the next reset
 int ARCGetMemory(void);

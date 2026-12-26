@@ -28,6 +28,7 @@ On the PC, 25th and 26th December 2026, unless it says otherwise. Nobody has lis
 | | |
 | --- | --- |
 | The A3010, A3020 and A4000 | Start RISC OS 3.11 |
+| Its picture | As a television has it, and as VGA |
 | Disks | A blank file was formatted as 1.6M, a directory and a 512K file were put on it, and they were there after a restart. `*CheckMap` says "Map good". 800K ones are read, and a PC's of 1.44M |
 | The hard disk | On the A3020 : mounted and written to, and its map is good |
 | The A3010's joystick | BASIC reads each direction and fire. No program that uses it was found |

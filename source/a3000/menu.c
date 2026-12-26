@@ -135,6 +135,12 @@ static void _ChangeModel(int direction) {
     _Say("Restart it now");
 }
 
+static void _Monitor(char *buffer,int size) { snprintf(buffer,size,"%s",(ARCGetModel() == ARC_A3000) ? "Its own" : ARCGetVGA() ? "VGA" : "Television"); }
+static void _ChangeMonitor(int direction) {
+    if (ARCGetModel() == ARC_A3000) { _Say("Only the later models can have VGA");return; }
+    ARCSetVGA(!ARCGetVGA());_Say("Restart it now");
+}
+
 static void _Memory(char *buffer,int size) { snprintf(buffer,size,"%dM",ARCGetMemory() / 1024); }
 static void _ChangeMemory(int direction) { ARCSetMemory((direction > 0) ? ((ARCGetMemory() == 4096) ? 1024 : ARCGetMemory() * 2) : ((ARCGetMemory() == 1024) ? 4096 : ARCGetMemory() / 2));_Say("Restart it now"); }
 
@@ -153,6 +159,7 @@ static const ITEM items[] = {
     { "Restart",NULL,NULL,_Reset },
     { "Start the disk",NULL,NULL,_StartDisk },
     { "Model",_Model,_ChangeModel,NULL },
+    { "Monitor",_Monitor,_ChangeMonitor,NULL },
     { "RISC OS",_System,_ChangeSystem,NULL },
     { "Memory",_Memory,_ChangeMemory,NULL },
     { "RESET button",NULL,NULL,_PressReset },

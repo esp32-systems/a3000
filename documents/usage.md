@@ -10,6 +10,8 @@ It is an Acorn Archimedes, with RISC OS. It works from its ROM, a disk's file, o
 
 Choose one as "Model" in the menu, then Restart. All of them have 1M, 2M or 4M.
 
+The later ones can have a VGA monitor ("Monitor"), for a steadier and taller desktop. Leave it as a television for games : many set the screen up for that, and go twice as fast with VGA.
+
 ## On a PC
 
 ```
@@ -25,6 +27,7 @@ It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
 | `-0 <path>` `-1 <path>` | A disk on the storage, in that drive |
 | `-hard <path>` | A hard disk on the storage : see below |
 | `-model <name>` | `a3000`, `a3010`, `a3020` or `a4000` |
+| `-vga` | A later model has a VGA monitor, and not a television |
 | `-memory <k>` | `1024`, `2048` or `4096` |
 | `-riscos <n>` | `3` for 3.11, `2` for 2.01, which is only for the A3000 |
 | `-turbo` | The ARM as fast as it will go |
@@ -84,7 +87,7 @@ A gamepad is keys, and the menu has which. On the A3010 it is a joystick instead
 
 ## The menu
 
-- **Model**, **RISC OS** and **Memory** change when you choose Restart, and what was in the memory is lost.
+- **Model**, **Monitor**, **RISC OS** and **Memory** change when you choose Restart, and what was in the memory is lost.
 - **RESET button** is the one at the back of the keyboard.
 - **ARM** : "Turbo" gives the ARM all the time that there is. The clock, sound and picture stay as they were.
 

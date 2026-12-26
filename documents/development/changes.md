@@ -2,7 +2,7 @@
 
 ## 26th December 2026 : version 1.3
 
-- **The A3010, A3020 and A4000** : "Model" in the menu, `-model`, or `reset a3010` in `control.py`. They have an ARM250, 1.6M disks, and a VGA picture. The A3010 has joysticks, and the other two a hard disk of their own. They need no other ROM.
+- **The A3010, A3020 and A4000** : "Model" in the menu, `-model`, or `reset a3010` in `control.py`. They have an ARM250, 1.6M disks, and can have a VGA monitor ("Monitor", or `-vga`). The A3010 has joysticks, and the other two a hard disk of their own. They need no other ROM.
 - 2M of memory.
 - If its very first start was with a disk (`-load`, or "Start the disk"), its settings were lost, and it stopped at "Supervisor". They are kept now. If you have that, delete `a3000.cmos3`.
 

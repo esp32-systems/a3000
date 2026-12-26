@@ -24,17 +24,22 @@
 #include <string.h>
 #include "arc_module.h"
 
-#define MONITOR_VGA     (0x0E)                                                      // Its pins : a colour one
+#define MONITOR_VGA     (0x0E)                                                      // Its pins. With none of them connected,
+#define MONITOR_TV      (0x0F)                                                      // RISC OS uses a television's timing.
 #define NO_JOYSTICK     (0xFF)
 
 #define ACIA_EMPTY      (0x10)                                                      // It can be given another byte.
 #define ACIA_NO_DCD     (0x20)
 #define ACIA_NO_DSR     (0x40)
 
+static bool isVGA = false;
+void ARCSetVGA(int on) { isVGA = on != 0; }
+int ARCGetVGA(void) { return isVGA; }
+
 static uint8_t _ReadLater(uint32_t address) {
     switch (address & 0xFC) {
         case 0x50:  return 0x05;
-        case 0x70:  return 0xF0 | MONITOR_VGA;
+        case 0x70:  return 0xF0 | (isVGA ? MONITOR_VGA : MONITOR_TV);
         case 0x78:  return (ARCGetModel() == ARC_A3010) ? KEYPortJoystick(0) : NO_JOYSTICK;
         case 0x7C:  return (ARCGetModel() == ARC_A3010) ? KEYPortJoystick(1) : NO_JOYSTICK;
     }

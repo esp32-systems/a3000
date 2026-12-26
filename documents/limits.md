@@ -5,7 +5,7 @@
 - Any expansion card but the hard disk's.
 - A hard disk in RISC OS 2, which knows only of an older kind. It is there in 3.11.
 - The serial port, the printer and Econet.
-- The later models' other monitors : it is always a VGA one.
+- The later models' other monitors : it is a television or a VGA one.
 - A hard disk in the A3010 that is its own : it uses the A3000's card.
 - A coprocessor. The A3000 has none either, but floating point can be added to some others. RISC OS does it in software.
 - 1.6M disks in the A3000, which couldn't read them either. The others can.
