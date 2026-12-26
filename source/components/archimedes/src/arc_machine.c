@@ -205,7 +205,10 @@ const char *ARCMissingROMs(void) { return (roms[ROM_RISCOS3].data != NULL || rom
 int ARCGetMemory(void) { return nextMemory; }
 void ARCSetMemory(int k) { nextMemory = (k <= 1024) ? 1024 : (k <= 2048) ? 2048 : 4096; }
 int ARCGetModel(void) { return nextModel; }
-void ARCSetModel(int n) { nextModel = (n >= 0 && n < ARC_MODELS) ? n : ARC_A3000; }
+void ARCSetModel(int n) {
+    nextModel = (n >= 0 && n < ARC_MODELS) ? n : ARC_A3000;
+    if (nextModel == ARC_A3010) KEYSetPad(KEY_PAD_PORT); else if (KEYGetPad() == KEY_PAD_PORT) KEYSetPad(0);
+}
 const char *ARCModelName(int n) { static const char *const names[ARC_MODELS] = { "A3000","A3010","A3020","A4000" };return names[n]; }
 bool KEEPINRAM(ARCHasIDE)(void) { return model == ARC_A3020 || model == ARC_A4000; }
 int ARCGetSystem(void) { return (nextModel == ARC_A3000) ? nextSystem : 3; }           // (RISC OS 2 is older than the others.)

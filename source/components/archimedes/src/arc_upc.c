@@ -78,7 +78,7 @@ static struct {
     uint8_t ids[64 * 4];int idCount;                                                // To format
     int64_t period;
     uint8_t serial[8],divisor[2],parallel[3];
-    bool wasPulse;
+    bool isPulse;int64_t pulseAt;                                                   // Its hole is there, and when that changes
 } upc;
 
 static const uint8_t lengths[32] = { 0,0,9,3,2,9,9,2,1,9,2,0,9,6,0,3,1,9,0,0,0,0,0,0,0,9,0,0,0,9,0,0 };
@@ -272,16 +272,16 @@ static bool _Turns(void) { const int d = upc.dor & 3; return d < ARC_DRIVES && (
 
 int64_t KEEPINRAM(UPCNext)(void) {
     int64_t next = (upc.nextAt < upc.seekAt) ? upc.nextAt : upc.seekAt;
-    if (_Turns()) {
-        const int64_t now = ARCClock(),pulse = now - now % TURN + (upc.wasPulse ? PULSE : TURN);
-        if (pulse < next) next = pulse;
-    }
+    if (upc.pulseAt < next && _Turns()) next = upc.pulseAt;
     return next;
 }
 
 void KEEPINRAM(UPCRun)(int64_t now) {
-    const bool isPulse = _Turns() && now % TURN < PULSE;
-    if (isPulse != upc.wasPulse) { upc.wasPulse = isPulse;if (isPulse) IOCSetA(IRQA_INDEX,true); }
+    if (now >= upc.pulseAt) {
+        upc.isPulse = !upc.isPulse && _Turns();
+        upc.pulseAt = now - now % TURN + (upc.isPulse ? PULSE : TURN);
+        if (upc.isPulse) IOCSetA(IRQA_INDEX,true);
+    }
     if (now >= upc.seekAt) {
         const int d = upc.seeking;
         upc.seekAt = NO_TIME;upc.seeking = -1;

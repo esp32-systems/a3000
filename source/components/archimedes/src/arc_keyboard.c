@@ -211,7 +211,8 @@ void KEYSetJoystick(int pad,uint8_t bits) { if (pad == 0) pads = bits; else seco
  * @brief      The later models' joystick port. Up, down, left, right and fire are 0 when they are pressed, and its top bits are 011.
  */
 uint8_t KEYPortJoystick(int port) {
-    const uint8_t b = (port == 0) ? (uint8_t)((padKeys == KEY_PAD_PORT ? pads : 0) | heldPads) : (padKeys == KEY_PAD_PORT) ? secondPad : 0;
+    if (padKeys != KEY_PAD_PORT) return 0x7F;
+    const uint8_t b = (port == 0) ? (uint8_t)(pads | heldPads) : secondPad;
     return 0x7F & ~(((b & JOY_UP) ? 1 : 0) | ((b & JOY_DOWN) ? 2 : 0) | ((b & JOY_LEFT) ? 4 : 0) | ((b & JOY_RIGHT) ? 8 : 0) | ((b & (JOY_FIRE | JOY_SECOND)) ? 16 : 0));
 }
 void KEYHoldJoystick(uint8_t bits) { heldPads = bits; }

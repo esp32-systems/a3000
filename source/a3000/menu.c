@@ -132,7 +132,6 @@ static void _ChangeTurbo(int direction) { ARCSetTurbo(!ARCGetTurbo()); }
 static void _Model(char *buffer,int size) { snprintf(buffer,size,"%s",ARCModelName(ARCGetModel())); }
 static void _ChangeModel(int direction) {
     ARCSetModel((ARCGetModel() + direction + ARC_MODELS) % ARC_MODELS);
-    if (ARCGetModel() == ARC_A3010) KEYSetPad(KEY_PAD_PORT); else if (KEYGetPad() == KEY_PAD_PORT) KEYSetPad(0);
     _Say("Restart it now");
 }
 
