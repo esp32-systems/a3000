@@ -1,0 +1,79 @@
+# Using it
+
+It is a BBC A3000, Acorn's computer of 1989 : an ARM2 at 8MHz, 1M or 4M of memory, and RISC OS. It works from its ROM, a disk's file, or both.
+
+## On a PC
+
+```
+make -C source/a3000 emulator
+build/a3000 -load game.adf
+```
+
+It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
+
+| | |
+| --- | --- |
+| `-load <file>` | A disk from the PC, in drive 0, and start it (as with SHIFT held) |
+| `-0 <path>` `-1 <path>` | A disk on the storage, in that drive |
+| `-memory <k>` | `1024` or `4096` |
+| `-riscos <n>` | `3` for 3.11, `2` for 2.01 |
+| `-turbo` | The ARM as fast as it will go |
+| `-speed <n>` | Times real speed, 1 to 16. 0 is flat out |
+| `-type <text>` | Type it when the desktop is there. `\n` is Return, and `\f` is F12 |
+| `-frames <n>` `-screenshot <file>` `-dump <file>` | Run for so long, then save the picture, or the memory |
+| `-samples <file>` | Save the sound, instead of playing it |
+| `-debug` | Start in the debugger |
+| `-storage <dir>` `-headless` `-control [port]` | Where the "SD card" is, no window, and `control.py` |
+
+## Starting a game
+
+Most disks have their game as an icon. Click on the drive, at the left of the icon bar, then double-click the game. If it says that it needs `!System`, open a disk that has `!System` first.
+
+Some disks start by themselves : for those, choose "Start the disk" in the menu.
+
+Old games may not like RISC OS 3. Try 2.01, or 1M of memory.
+
+RISC OS uses all three of the mouse's buttons : left chooses, the middle one is always for a menu, and right is "adjust".
+
+## Keys
+
+They are where they are on the PC, by position. These are different :
+
+| PC | A3000 |
+| --- | --- |
+| End | Copy |
+| Pause | Break. With Ctrl it is a reset |
+| `#`, on a British keyboard | The pound sign |
+
+These are the emulator's own. The A3000's Print and Scroll Lock keys are therefore missing.
+
+| | |
+| --- | --- |
+| Print Screen | The menu |
+| Scroll Lock | The debugger |
+| Ctrl-F12 | Turbo |
+| Ctrl-Escape | Restart, as if it was turned off and on |
+
+F12 is RISC OS's own : it gives a `*` to type a command at, and Return by itself goes back to the desktop.
+
+A gamepad is keys, as the A3000 has no joystick. The menu has which.
+
+## The menu
+
+- **RISC OS** and **Memory** restart it, and what was in the memory is lost.
+- **RESET button** is the one at the back of the keyboard.
+- **ARM** : "Turbo" gives the ARM all the time that there is. The clock, sound and picture stay as they were.
+
+What you choose is kept, with the disks, in `a3000.cfg`. RISC OS keeps its own settings in `a3000.cmos3` (or `2`). Delete that and it sets itself up again. On the board they are in `/a3000`.
+
+## Disks
+
+A disk's file is changed when the A3000 changes the disk, about a second after it stops turning. If the file can't be written to, the disk is protected.
+
+| | |
+| --- | --- |
+| 800K | ADFS's D and E, which nearly all are |
+| 640K | ADFS's L |
+| 720K, and others with 512 byte sectors | A PC's or an Atari ST's, which RISC OS 3 reads |
+
+A new one is a file of 819200 zeros. RISC OS formats it.

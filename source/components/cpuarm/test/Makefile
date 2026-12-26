@@ -21,7 +21,7 @@ OBJCOPY = arm-none-eabi-objcopy
 CC      = gcc
 CFLAGS  = -O2 -DRUNTIME -Wall -Wextra -Wno-unused-function -I../include -I../../common/include
 
-.PHONY: all trace clean
+.PHONY: all test trace clean
 
 SOURCES = harness.c ../src/cpuarm_state.c ../src/cpuarm_disassemble.c
 DEPENDS = $(SOURCES) ../include/cpuarm_execute.h ../include/cpuarm.h
@@ -32,6 +32,8 @@ all: $(BUILD)/harness $(BUILD)/tests.bin $(BUILD)/harness-swp $(BUILD)/tests-swp
 	$(BUILD)/harness $(BUILD)/tests.bin 1000
 	@echo "---- ARM2aS (with SWP)"
 	$(BUILD)/harness-swp $(BUILD)/tests-swp.bin
+
+test: all
 
 trace: $(BUILD)/harness $(BUILD)/tests.bin
 	$(BUILD)/harness $(BUILD)/tests.bin -t
