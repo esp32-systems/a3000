@@ -23,13 +23,14 @@
 #define CTRL            (0x11)                                                      // Either
 #define READY_FRAMES    (250)                                                       // With the disk quiet for this long, it is ready for keys.
 #define START_FRAMES    (1100)                                                      // RISC OS 3 has its desktop by then.
-#define DELETE_FRAMES   (400)
+#define MADE_FRAMES     (50)                                                        // Its settings have been there, and right, for this long.
+#define DELETE_FRAMES   (1500)                                                      // With 4M of memory to test first, it makes them after 610.
 #define SHIFT_FRAMES    (350)
 #define DEAD            (64)                                                        // A stick this near its middle is there
 
 static volatile bool resetWanted = false,turboWanted = false;
 static char *toType = NULL;
-static int waitFrames = 0,startFrames = 0,resetFrames = 0;
+static int waitFrames = 0,startFrames = 0,resetFrames = 0,madeFrames = 0;
 static bool isNew = false;                                                          // It has no settings yet.
 static bool isStarting = false;
 
@@ -57,14 +58,15 @@ void INPRestart(bool startsDisk) {
     free(toType);toType = NULL;
     ARCReset();
     isNew = !CMOSLoad(SETCMOSName());                                               // With Delete held, RISC OS makes its settings the usual ones.
-    resetFrames = startFrames = 0;
+    resetFrames = startFrames = madeFrames = 0;
     isStarting = startsDisk;
     KEYHold(isNew ? KEY_DELETE : isStarting ? KEY_LEFTSHIFT : 0);
 }
 
 void INPFrame(void) {
     static bool again = false;
-    if (isNew && ++resetFrames == DELETE_FRAMES) {
+    if (isNew) { resetFrames++;madeFrames = CMOSIsMade() ? madeFrames + 1 : 0; }
+    if (isNew && (madeFrames == MADE_FRAMES || resetFrames == DELETE_FRAMES)) {
         if (!CMOSIsMade() && !again) { again = true;INPRestart(isStarting);return; } // It was reset, so didn't see Delete.
         again = false;
         CMOSSave();
