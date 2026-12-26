@@ -17,7 +17,7 @@
 #
 import glob,os,shutil,subprocess,sys,tempfile
 
-REPOSITORY = "esp32-systems/archimedes-a3000"
+REPOSITORY = "esp32-systems/acorn-archimedes"
 NAME = "a3000-board"
 
 def Esptool():
