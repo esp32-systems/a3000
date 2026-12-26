@@ -13,8 +13,10 @@
 | `arc_keyboard.c` | The keyboard's serial line, the mouse, gamepads and typing by itself |
 | `arc_cmos.c` | The clock, and RISC OS's settings |
 | `arc_disk.c` | The disks' files, and what is wired to the WD1772 |
+| `arc_upc.c` | The later models' 82C711 : its floppy disk controller works on the same tracks |
+| `arc_ide.c` | The hard disk : the A3000's card, or the A3020's and A4000's own |
 
-**Time** is the ARM's cycles, at 8MHz. `ARCNow()` is right in the middle of a piece as well. Each line is run in pieces, which end when something has to happen.
+**Time** is the A3000's ARM's cycles, at 8MHz, on every model. The ARM250 is given half as many again. `ARCNow()` is right in the middle of a piece as well. Each line is run in pieces, which end when something has to happen.
 
 **The map** : `cpuarmMap[]` has where each 4K is, and who can read or write it. MEMC's entries make it. What isn't in it comes to `arc_machine.c`.
 

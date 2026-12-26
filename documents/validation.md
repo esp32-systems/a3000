@@ -23,6 +23,18 @@ On the PC, 25th and 26th December 2026, unless it says otherwise. Nobody has lis
 | 1M | Starts |
 | The sound | BASIC's `SOUND` : three notes an octave apart are measured at 258.4, 517.2 and 1034.4Hz |
 
+## The later models
+
+| | |
+| --- | --- |
+| The A3010, A3020 and A4000 | Start RISC OS 3.11 |
+| Disks | A blank file was formatted as 1.6M, a directory and a 512K file were put on it, and they were there after a restart. `*CheckMap` says "Map good". 800K ones are read, and a PC's of 1.44M |
+| The hard disk | On the A3020 : mounted and written to, and its map is good |
+| The A3010's joystick | BASIC reads each direction and fire. No program that uses it was found |
+| 40 disks, on an A3010 beside an A3000 | What ran on one ran on the other : 14 games. The rest weren't started by the script |
+
+A second gamepad wasn't tried.
+
 ## Games
 
 131 disks from a collection were started, and a picture of each was looked at. Most show their title or are playing. The rest mostly need a second disk, or `!System` from another. These are some that work :

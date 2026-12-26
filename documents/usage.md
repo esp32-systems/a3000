@@ -1,6 +1,14 @@
 # Using it
 
-It is a BBC A3000, Acorn's computer of 1989 : an ARM2 at 8MHz, 1M or 4M of memory, and RISC OS. It works from its ROM, a disk's file, or both.
+It is an Acorn Archimedes, with RISC OS. It works from its ROM, a disk's file, or both.
+
+| | | |
+| --- | --- | --- |
+| A3000 | 1989 | An ARM2 at 8MHz. This is what it is until you choose another |
+| A3010 | 1992 | An ARM250 at 12MHz, 1.6M disks, and two joystick ports |
+| A3020, A4000 | 1992 | The same without the joysticks, and with a hard disk of their own. To a program these two are the same |
+
+Choose one as "Model" in the menu, then Restart. All of them have 1M, 2M or 4M.
 
 ## On a PC
 
@@ -16,8 +24,9 @@ It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
 | `-load <file>` | A disk from the PC, in drive 0, and start it (as with SHIFT held) |
 | `-0 <path>` `-1 <path>` | A disk on the storage, in that drive |
 | `-hard <path>` | A hard disk on the storage : see below |
-| `-memory <k>` | `1024` or `4096` |
-| `-riscos <n>` | `3` for 3.11, `2` for 2.01 |
+| `-model <name>` | `a3000`, `a3010`, `a3020` or `a4000` |
+| `-memory <k>` | `1024`, `2048` or `4096` |
+| `-riscos <n>` | `3` for 3.11, `2` for 2.01, which is only for the A3000 |
 | `-turbo` | The ARM as fast as it will go |
 | `-speed <n>` | Times real speed, 1 to 16. 0 is flat out |
 | `-type <text>` | Type it when the desktop is there. `\n` is Return, and `\f` is F12 |
@@ -32,7 +41,7 @@ Most disks have their game as an icon. Click on the drive, at the left of the ic
 
 Some disks start by themselves : for those, choose "Start the disk" in the menu.
 
-Old games may not like RISC OS 3. Try 2.01, or 1M of memory.
+Old games may not like RISC OS 3. Try the A3000 with 2.01, or 1M of memory.
 
 RISC OS uses all three of the mouse's buttons : left chooses, the middle one is always for a menu, and right is "adjust".
 
@@ -71,15 +80,15 @@ These are the emulator's own. The A3000's Print and Scroll Lock keys are therefo
 
 F12 is RISC OS's own : it gives a `*` to type a command at, and Return by itself goes back to the desktop.
 
-A gamepad is keys, as the A3000 has no joystick. The menu has which.
+A gamepad is keys, and the menu has which. On the A3010 it is a joystick instead, and a second gamepad is the other one. Games written before 1992 don't know of those, so choose keys for them.
 
 ## The menu
 
-- **RISC OS** and **Memory** restart it, and what was in the memory is lost.
+- **Model**, **RISC OS** and **Memory** change when you choose Restart, and what was in the memory is lost.
 - **RESET button** is the one at the back of the keyboard.
 - **ARM** : "Turbo" gives the ARM all the time that there is. The clock, sound and picture stay as they were.
 
-What you choose is kept, with the disks, in `a3000.cfg`. RISC OS keeps its own settings in `a3000.cmos3` (or `2`). Delete that and it sets itself up again. On the board they are in `/a3000`.
+What you choose is kept, with the disks, in `a3000.cfg`. RISC OS keeps its own settings in `a3000.cmos3` (or `2`). The later models' are in `a3000.cmos4`. Delete that and it sets itself up again. On the board they are in `/a3000`.
 
 ## Disks
 
@@ -88,7 +97,8 @@ A disk's file is changed when the A3000 changes the disk, about a second after i
 | | |
 | --- | --- |
 | 800K | ADFS's D and E, which nearly all are |
+| 1.6M | ADFS's F, on the later models only |
 | 640K | ADFS's L |
-| 720K, and others with 512 byte sectors | A PC's or an Atari ST's, which RISC OS 3 reads |
+| 720K, and others with 512 byte sectors | A PC's or an Atari ST's, which RISC OS 3 reads. 1.44M ones are for the later models |
 
-A new one is a file of 819200 zeros. RISC OS formats it.
+A new one is a file of 819200 zeros, or 1638400 for 1.6M. RISC OS formats it.

@@ -3,6 +3,7 @@
 | Source | |
 | --- | --- |
 | MAME's `aa310.cpp`, `acorn_memc.cpp`, `acorn_ioc.cpp`, `acorn_vidc.cpp` | What the chips do. None of it is used |
+| Acorn's *A3010, A3020 and A4000 Technical Reference Manual*, from [archive.org](https://archive.org/details/acorn-a-3020-technical-reference-manual) | The later models |
 | Arculator | The same, and the keys' numbers. None of it is used |
 | RISC OS 2.01 and 3.11, disassembled | How it knows that there is a disk, and that it was changed |
 

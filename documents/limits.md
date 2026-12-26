@@ -5,8 +5,10 @@
 - Any expansion card but the hard disk's.
 - A hard disk in RISC OS 2, which knows only of an older kind. It is there in 3.11.
 - The serial port, the printer and Econet.
+- The later models' other monitors : it is always a VGA one.
+- A hard disk in the A3010 that is its own : it uses the A3000's card.
 - A coprocessor. The A3000 has none either, but floating point can be added to some others. RISC OS does it in software.
-- 1.6M disks, which the A3000 can't read either.
+- 1.6M disks in the A3000, which couldn't read them either. The others can.
 - Disks with sectors that aren't as usual, so copy protection. An `.adf` hasn't got it in any case.
 
 ## What differs
@@ -16,7 +18,8 @@
 - Everything on a disk is where it should be on the track, but the whole track is remade from the sectors, so the gaps are only like a real one's.
 - The hard disk's card isn't any one that was made. It has its own ROM, and is quicker than a real one : a sector takes no time to find.
 - The disk drives make no noise.
-- The memory is 1M or 4M. 2M was sold too.
+- The ARM250 is an ARM2 with half as many cycles again. It has no more instructions than that but SWP.
+- An A3020 and an A4000 say the same to RISC OS, as they did.
 
 ## On the board
 

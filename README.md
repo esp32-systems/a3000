@@ -1,6 +1,6 @@
-# Acorn Archimedes (A3000)
+# Acorn Archimedes (A3000, A3010, A3020, A4000)
 
-An emulator of the BBC A3000, the Acorn Archimedes of 1989, for the Olimex ESP32-P4-PC board and the PC.
+An emulator of Acorn's Archimedes for the Olimex ESP32-P4-PC board and the PC : the BBC A3000 of 1989, and the A3010, A3020 and A4000 of 1992.
 
 It has 1M to 4M of memory, RISC OS 3.11 or 2.01, floppy disks and a hard disk.
 

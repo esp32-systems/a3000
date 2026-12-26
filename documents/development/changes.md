@@ -1,5 +1,11 @@
 # Changes, newest first
 
+## 26th December 2026 : version 1.3
+
+- **The A3010, A3020 and A4000** : "Model" in the menu, `-model`, or `reset a3010` in `control.py`. They have an ARM250, 1.6M disks, and a VGA picture. The A3010 has joysticks, and the other two a hard disk of their own. They need no other ROM.
+- 2M of memory.
+- If its very first start was with a disk (`-load`, or "Start the disk"), its settings were lost, and it stopped at "Supervisor". They are kept now. If you have that, delete `a3000.cmos3`.
+
 ## 26th December 2026 : version 1.2
 
 - **A hard disk**, for RISC OS 3.11 : "Hard disk" in the menu, `-hard`, or drive 4 in `control.py`. `source/scripts/harddisk.py` makes an empty one, of 4 to 500 megabytes.
