@@ -51,12 +51,17 @@ int VIDCLineCycles(void) {
 int VIDCFrameLines(void) { return (FIELD(VCR) < 32) ? USUAL_LINES : (int)FIELD(VCR) + 1; }
 
 /**
- * @brief      Take a line's bytes. It is as MEMC does it, so the address is only compared every 16.
+ * @brief      Take a line's bytes, in pieces that end where Vend, or 4K of the memory, does.
  */
 static void KEEPINRAM(_Fetch)(uint8_t *to,int bytes) {
-    for (int i = 0;i < bytes;i += 16) {
-        if (to != NULL) memcpy(to + i,arc.ram + MEMCWhere(dma),16);
-        dma = (dma == arc.memc.vend) ? arc.memc.vstart : (dma + 16) & 0x7FFFF;
+    const uint32_t end = arc.memc.vend;
+    for (int left = (bytes + 15) & ~15;left > 0;) {
+        int n = CPUARM_PAGE_SIZE - (dma & (CPUARM_PAGE_SIZE - 1));
+        if (dma <= end && n > (int)(end - dma) + 16) n = end - dma + 16;
+        if (n > left) n = left;
+        if (to != NULL) { memcpy(to,arc.ram + MEMCWhere(dma),n);to += n; }
+        left -= n;
+        dma = (dma <= end && dma + n > end) ? arc.memc.vstart : (dma + n) & 0x7FFFF;
     }
 }
 

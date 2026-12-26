@@ -30,6 +30,9 @@
 //          cycles      What is left
 //          reading     The bit in cpuarmMap[] that a page has if it can be read now, and writing if it can be written
 //
+//      Each kind of instruction has its own code, for each kind of operand, and a table has where. Its index is bits 20 to 27
+//      and 4 to 7 of the instruction, which are all that say what it is. One that has a condition goes by another table first.
+//
 //      Anything which can change the map, the mode or an interrupt goes to "changed", which works them all out again. So
 //      nothing is looked at for each instruction. The slow ones are all in one place, at the end.
 //
@@ -166,24 +169,29 @@ static uint32_t KEEPINRAM(_ShiftRegister)(uint32_t op,uint32_t value,int amount,
 //
 //      The second operand. carry is the shifter's, and only used with S.
 //
-#define OPERAND_IMMEDIATE() \
+#define OPERAND_IMMEDIATE \
     uint32_t b = op & 0xFF,carry = c;const int rotate = (op >> 7) & 0x1E; \
     if (rotate != 0) { b = (b >> rotate) | (b << (32 - rotate));carry = b >> 31; } \
     const uint32_t a = RN;
 
-#define OPERAND_REGISTER() \
-    if (UNLIKELY((op & 0x90) == 0x90)) goto multiply; \
-    uint32_t a,b,carry = c; \
-    if (LIKELY(!(op & 0x10))) { \
-        a = RN;b = RM; \
-        if (op & 0xFE0) b = _ShiftImmediate(op,b,c,&carry); \
-    } else { \
-        const uint32_t pc12 = PC_NEXT + 8;const int rn = (op >> 16) & 15,rm = op & 15,rs = (op >> 8) & 15; \
-        cycles--; \
-        a = (rn == 15) ? pc12 & CPUARM_PC_MASK : r[rn]; \
-        b = _ShiftRegister(op,(rm == 15) ? pc12 | PSR_NOW : r[rm],((rs == 15) ? pc12 | PSR_NOW : r[rs]) & 0xFF,&carry); \
-    }
+#define OPERAND_LSL \
+    const uint32_t a = RN;uint32_t b = RM,carry = c;const int amount = (op >> 7) & 31; \
+    if (IS_LOGIC && amount != 0) carry = (b >> (32 - amount)) & 1; \
+    b <<= amount;
 
+#define OPERAND_RIGHT \
+    const uint32_t a = RN;uint32_t b = RM,carry = c; \
+    b = _ShiftImmediate(op,b,c,&carry);
+
+#define OPERAND_BY_REGISTER \
+    uint32_t carry = c;const uint32_t pc12 = PC_NEXT + 8;const int rn = (op >> 16) & 15,rm = op & 15,rs = (op >> 8) & 15; \
+    cycles--; \
+    const uint32_t a = (rn == 15) ? pc12 & CPUARM_PC_MASK : r[rn]; \
+    const uint32_t b = _ShiftRegister(op,(rm == 15) ? pc12 | PSR_NOW : r[rm],((rs == 15) ? pc12 | PSR_NOW : r[rs]) & 0xFF,&carry);
+
+//
+//      What is done with it, without S and then with it. TST and so on only have the second.
+//
 #define FINISH          { const int rd = (op >> 12) & 15; if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;JUMP(result); } r[rd] = result;goto next; }
 #define FINISH_S(SET)   { const int rd = (op >> 12) & 15; if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;target = result;goto writeR15; } \
                           r[rd] = result; SET; n = z = result;goto next; }
@@ -193,89 +201,101 @@ static uint32_t KEEPINRAM(_ShiftRegister)(uint32_t op,uint32_t value,int amount,
 #define SUBTRACT(x,y)   { c = (x) >= (y);v = ((x) ^ (y)) & ((x) ^ result); }
 #define ADDED           { c = result < a;v = ~(a ^ b) & (a ^ result); }
 
-//
-//      Each operation, without S and then with it.
-//
-#define BOTH(code,OPERAND,CALCULATE,SET) \
-        case (code):     { OPERAND() const uint32_t result = CALCULATE;(void)carry;(void)a;FINISH } \
-        case (code) | 1: { OPERAND() const uint32_t result = CALCULATE;(void)carry;(void)a;FINISH_S(SET) }
-#define TEST(code,OPERAND,CALCULATE,SET) \
-        case (code) | 1: { OPERAND() const uint32_t result = CALCULATE;(void)carry;FINISH_TEST(SET) }
-#define WITH_CARRY(code,OPERAND,X,Y,CHANGED) \
-        case (code):     { OPERAND() const uint32_t result = (X) + (Y) + c;(void)carry;FINISH } \
-        case (code) | 1: { OPERAND() const uint64_t wide = (uint64_t)(X) + (uint32_t)(Y) + c;const uint32_t result = (uint32_t)wide; \
-                           (void)carry;FINISH_S({ v = (CHANGED) & ((X) ^ result);c = (uint32_t)(wide >> 32); }) }
+#define FOUR_KINDS(at,DO,...) \
+    lsl_##at:   { OPERAND_LSL DO(__VA_ARGS__) } \
+    right_##at: { OPERAND_RIGHT DO(__VA_ARGS__) } \
+    byReg_##at: { OPERAND_BY_REGISTER DO(__VA_ARGS__) } \
+    imm_##at:   { OPERAND_IMMEDIATE DO(__VA_ARGS__) }
 
-#define DATA_PROCESSING(at,OPERAND) \
-        BOTH((at) + 0x00,OPERAND,a & b,LOGIC) \
-        BOTH((at) + 0x02,OPERAND,a ^ b,LOGIC) \
-        BOTH((at) + 0x04,OPERAND,a - b,SUBTRACT(a,b)) \
-        BOTH((at) + 0x06,OPERAND,b - a,SUBTRACT(b,a)) \
-        BOTH((at) + 0x08,OPERAND,a + b,ADDED) \
-        WITH_CARRY((at) + 0x0A,OPERAND,a,b,~(a ^ b)) \
-        WITH_CARRY((at) + 0x0C,OPERAND,a,~b,a ^ b) \
-        WITH_CARRY((at) + 0x0E,OPERAND,b,~a,a ^ b) \
-        TEST((at) + 0x10,OPERAND,a & b,LOGIC) \
-        TEST((at) + 0x12,OPERAND,a ^ b,LOGIC) \
-        TEST((at) + 0x14,OPERAND,a - b,SUBTRACT(a,b)) \
-        TEST((at) + 0x16,OPERAND,a + b,ADDED) \
-        BOTH((at) + 0x18,OPERAND,a | b,LOGIC) \
-        BOTH((at) + 0x1A,OPERAND,b,LOGIC) \
-        BOTH((at) + 0x1C,OPERAND,a & ~b,LOGIC) \
-        BOTH((at) + 0x1E,OPERAND,~b,LOGIC)
+#define DO_PLAIN(CALCULATE)             const uint32_t result = CALCULATE;(void)carry;(void)a;FINISH
+#define DO_S(CALCULATE,SET)             const uint32_t result = CALCULATE;(void)carry;(void)a;FINISH_S(SET)
+#define DO_TEST(CALCULATE,SET)          const uint32_t result = CALCULATE;(void)carry;FINISH_TEST(SET)
+#define DO_CARRY(X,Y,CHANGED)           const uint32_t result = (X) + (Y) + c;(void)carry;FINISH
+#define DO_CARRY_S(X,Y,CHANGED)         const uint64_t wide = (uint64_t)(X) + (uint32_t)(Y) + c;const uint32_t result = (uint32_t)wide; \
+                                        (void)carry;FINISH_S({ v = (CHANGED) & ((X) ^ result);c = (uint32_t)(wide >> 32); })
 
 //
-//      LDR and STR. Bits 20 to 24 are load, write back, byte, up and pre. The four kinds have a case each.
+//      Their places in the table
 //
-#define ADDRESS_OF_SINGLE(OFFSET) \
+#define AT_KINDS(at) \
+    [0x##at * 16] = &&lsl_##at,[0x##at * 16 + 8] = &&lsl_##at,[0x##at * 16 + 2] = &&right_##at,[0x##at * 16 + 4] = &&right_##at, \
+    [0x##at * 16 + 6] = &&right_##at,[0x##at * 16 + 10] = &&right_##at,[0x##at * 16 + 12] = &&right_##at,[0x##at * 16 + 14] = &&right_##at, \
+    [0x##at * 16 + 1] = &&byReg_##at,[0x##at * 16 + 3] = &&byReg_##at,[0x##at * 16 + 5] = &&byReg_##at,[0x##at * 16 + 7] = &&byReg_##at, \
+    AT_MULTIPLY(at),[0x##at * 16 + 0x200 ... 0x##at * 16 + 0x20F] = &&imm_##at
+#define AT_MULTIPLY(at) \
+    [0x##at * 16 + 9] = &&multiply,[0x##at * 16 + 11] = &&multiply,[0x##at * 16 + 13] = &&multiply,[0x##at * 16 + 15] = &&multiply
+#define AT_NOTHING(at) \
+    [0x##at * 16 ... 0x##at * 16 + 8] = &&nothing,[0x##at * 16 + 10] = &&nothing,[0x##at * 16 + 12] = &&nothing,[0x##at * 16 + 14] = &&nothing, \
+    AT_MULTIPLY(at),[0x##at * 16 + 0x200 ... 0x##at * 16 + 0x20F] = &&next
+
+//
+//      LDR and STR. WHAT is bits 20 to 24 : load, write back, byte, up and pre. Each of the 32 has its own code.
+//
+#define SINGLE_ADDRESS(WHAT,OFFSET) \
     const uint32_t base = RN,offset = OFFSET; \
-    moved = (op & 0x00800000) ? base + offset : base - offset; \
-    address = (op & 0x01000000) ? moved : base; \
+    moved = ((WHAT) & 8) ? base + offset : base - offset; \
+    address = ((WHAT) & 16) ? moved : base; \
     const uintptr_t entry = LIKELY(address < 0x4000000) ? cpuarmMap[address >> CPUARM_PAGE_SHIFT] : 0;
 
 #define WRITE_BACK      { if ((op & 0x01200000) != 0x01000000) { const int rn = (op >> 16) & 15; if (rn != 15) r[rn] = moved; } }
 #define IS_AS_USER      ((op & 0x01200000) == 0x00200000)                           // LDRT and STRT
 #define ON_HOST         ((entry & ~(uintptr_t)(CPUARM_PAGE_SIZE - 1)) + (address & (CPUARM_PAGE_SIZE - 1)))
 
-#define LOAD_WORD(OFFSET) { \
-    ADDRESS_OF_SINGLE(OFFSET) \
-    if (UNLIKELY(!(entry & reading) || IS_AS_USER)) goto slowSingle; \
-    uint32_t value = *(const uint32_t *)(ON_HOST & ~(uintptr_t)3); \
-    const int turn = (address & 3) * 8; \
-    if (UNLIKELY(turn != 0)) value = (value >> turn) | (value << (32 - turn)); \
-    cycles -= CPUARM_NCYCLE + 1; \
-    WRITE_BACK \
+#define SINGLE(WHAT,OFFSET) { \
+    SINGLE_ADDRESS(WHAT,OFFSET) \
+    if (((WHAT) & 0x12) == 0x02 || UNLIKELY(!(entry & (((WHAT) & 1) ? reading : writing)))) goto slowSingle; \
     const int rd = (op >> 12) & 15; \
-    if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;JUMP(value); } \
-    r[rd] = value;goto next; }
-
-#define LOAD_BYTE(OFFSET) { \
-    ADDRESS_OF_SINGLE(OFFSET) \
-    if (UNLIKELY(!(entry & reading) || IS_AS_USER)) goto slowSingle; \
-    const uint32_t value = *(const uint8_t *)ON_HOST; \
-    cycles -= CPUARM_NCYCLE + 1; \
-    WRITE_BACK \
-    const int rd = (op >> 12) & 15; \
-    if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;JUMP(value); } \
-    r[rd] = value;goto next; }
-
-#define STORE(OFFSET,PUT) { \
-    ADDRESS_OF_SINGLE(OFFSET) \
-    if (UNLIKELY(!(entry & writing) || IS_AS_USER)) goto slowSingle; \
-    const int rd = (op >> 12) & 15; \
-    const uint32_t value = (rd == 15) ? (PC_NEXT + 8) | PSR_NOW : r[rd]; \
-    PUT; \
-    cycles -= 2 * CPUARM_NCYCLE - 1; \
-    WRITE_BACK \
+    if ((WHAT) & 1) { \
+        uint32_t value; \
+        if ((WHAT) & 4) value = *(const uint8_t *)ON_HOST; \
+        else { \
+            value = *(const uint32_t *)(ON_HOST & ~(uintptr_t)3); \
+            const int turn = (address & 3) * 8; \
+            if (UNLIKELY(turn != 0)) value = (value >> turn) | (value << (32 - turn)); \
+        } \
+        cycles -= CPUARM_NCYCLE + 1; \
+        if (((WHAT) & 0x12) != 0x10) { const int rn = (op >> 16) & 15; if (rn != 15) r[rn] = moved; } \
+        if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;JUMP(value); } \
+        r[rd] = value; \
+    } else { \
+        const uint32_t value = UNLIKELY(rd == 15) ? (PC_NEXT + 8) | PSR_NOW : r[rd]; \
+        if ((WHAT) & 4) *(uint8_t *)ON_HOST = value; else *(uint32_t *)(ON_HOST & ~(uintptr_t)3) = value; \
+        cycles -= 2 * CPUARM_NCYCLE - 1; \
+        if (((WHAT) & 0x12) != 0x10) { const int rn = (op >> 16) & 15; if (rn != 15) r[rn] = moved; } \
+    } \
     goto next; }
 
-#define PUT_WORD        *(uint32_t *)(ON_HOST & ~(uintptr_t)3) = value
-#define PUT_BYTE        *(uint8_t *)ON_HOST = value
-#define BY_NUMBER       (op & 0xFFF)
-#define BY_REGISTER     ({ uint32_t _o = RM,_c = c; if (op & 0xFE0) _o = _ShiftImmediate(op,_o,c,&_c); _o; })
+#define THREE_SINGLES(what) \
+    number_##what:  SINGLE(0x##what,op & 0xFFF) \
+    left_##what:    SINGLE(0x##what,RM << ((op >> 7) & 31)) \
+    shifted_##what: SINGLE(0x##what,({ uint32_t _c = c;const uint32_t _o = RM;_ShiftImmediate(op,_o,c,&_c); }))
+#define AT_SINGLES(what) \
+    [0x##what * 16 + 0x400 ... 0x##what * 16 + 0x40F] = &&number_##what, \
+    [0x##what * 16 + 0x600] = &&left_##what,[0x##what * 16 + 0x608] = &&left_##what,[0x##what * 16 + 0x602] = &&shifted_##what, \
+    [0x##what * 16 + 0x604] = &&shifted_##what,[0x##what * 16 + 0x606] = &&shifted_##what,[0x##what * 16 + 0x60A] = &&shifted_##what, \
+    [0x##what * 16 + 0x60C] = &&shifted_##what,[0x##what * 16 + 0x60E] = &&shifted_##what, \
+    [0x##what * 16 + 0x601] = &&undefined,[0x##what * 16 + 0x603] = &&undefined,[0x##what * 16 + 0x605] = &&undefined, \
+    [0x##what * 16 + 0x607] = &&undefined,[0x##what * 16 + 0x609] = &&undefined,[0x##what * 16 + 0x60B] = &&undefined, \
+    [0x##what * 16 + 0x60D] = &&undefined,[0x##what * 16 + 0x60F] = &&undefined
+#define EACH_SINGLE(X,SEPARATOR) \
+    X(00) SEPARATOR X(01) SEPARATOR X(02) SEPARATOR X(03) SEPARATOR X(04) SEPARATOR X(05) SEPARATOR X(06) SEPARATOR X(07) SEPARATOR \
+    X(08) SEPARATOR X(09) SEPARATOR X(0A) SEPARATOR X(0B) SEPARATOR X(0C) SEPARATOR X(0D) SEPARATOR X(0E) SEPARATOR X(0F) SEPARATOR \
+    X(10) SEPARATOR X(11) SEPARATOR X(12) SEPARATOR X(13) SEPARATOR X(14) SEPARATOR X(15) SEPARATOR X(16) SEPARATOR X(17) SEPARATOR \
+    X(18) SEPARATOR X(19) SEPARATOR X(1A) SEPARATOR X(1B) SEPARATOR X(1C) SEPARATOR X(1D) SEPARATOR X(1E) SEPARATOR X(1F)
+#define COMMA           ,
+#define NONE
 
-#define FOUR(x)         case (x) + 0x00: case (x) + 0x02: case (x) + 0x08: case (x) + 0x0A
-#define EIGHT(x)        FOUR(x): FOUR((x) + 0x10)                                   // Write back, up and pre
+//
+//      The next instruction
+//
+#define WHERE(op)       *places[(((op) >> 16) & 0xFF0) | (((op) >> 4) & 15)]
+#define NEXT { \
+    if (UNLIKELY(cycles <= 0)) goto outOfTime; \
+    if (UNLIKELY(ip == pageEnd)) goto endOfPage; \
+    op = *ip++; \
+    cycles -= fetchCycles; \
+    if ((op >> 28) != 14) goto *conditions[op >> 28]; \
+    goto WHERE(op); }
 
 /**
  * @brief      Run at least so many cycles, or until CPUARMStopExecution(), or a breakpoint.
@@ -283,8 +303,20 @@ static uint32_t KEEPINRAM(_ShiftRegister)(uint32_t op,uint32_t value,int amount,
  * @return     How many it was
  */
 int KEEPINRAM(CPUARMExecute)(int count) {
+    static const void *const places[0x1000] = {
+        AT_KINDS(00),AT_KINDS(01),AT_KINDS(02),AT_KINDS(03),AT_KINDS(04),AT_KINDS(05),AT_KINDS(06),AT_KINDS(07),
+        AT_KINDS(08),AT_KINDS(09),AT_KINDS(0A),AT_KINDS(0B),AT_KINDS(0C),AT_KINDS(0D),AT_KINDS(0E),AT_KINDS(0F),
+        AT_NOTHING(10),AT_KINDS(11),AT_NOTHING(12),AT_KINDS(13),AT_NOTHING(14),AT_KINDS(15),AT_NOTHING(16),AT_KINDS(17),
+        AT_KINDS(18),AT_KINDS(19),AT_KINDS(1A),AT_KINDS(1B),AT_KINDS(1C),AT_KINDS(1D),AT_KINDS(1E),AT_KINDS(1F),
+        EACH_SINGLE(AT_SINGLES,COMMA),
+        [0x800 ... 0x9FF] = &&block,[0xA00 ... 0xAFF] = &&branch,[0xB00 ... 0xBFF] = &&branchLink,
+        [0xC00 ... 0xEFF] = &&undefined,[0xF00 ... 0xFFF] = &&call
+    };
+    static const void *const conditions[16] = {
+        &&isEQ,&&isNE,&&isCS,&&isCC,&&isMI,&&isPL,&&isVS,&&isVC,&&isHI,&&isLS,&&isGE,&&isLT,&&isGT,&&isLE,&&always,&&next
+    };
     uint32_t *const r = cpuarm.r;
-    const uint32_t *ip = NULL;
+    const uint32_t *ip = NULL,*pageEnd = NULL;
     uintptr_t delta = 0,reading,writing;
     uint32_t op,n,z,c,v,psr,page = 0,target = cpuarm.pc,address,moved,vector,link;
     int cycles = count,newMode,fetchCycles = 1;
@@ -318,97 +350,116 @@ newPage:
         page = target & ~(CPUARM_PAGE_SIZE - 1);
         delta = (uintptr_t)page - (entry & ~(uintptr_t)(CPUARM_PAGE_SIZE - 1));
         ip = (const uint32_t *)((uintptr_t)target - delta);
+        pageEnd = (const uint32_t *)((uintptr_t)page + CPUARM_PAGE_SIZE - delta);
         fetchCycles = (entry & CPUARM_IS_ROM) ? cpuarm.romCycles : 1;
     }
-    goto fetch;
+    op = *ip++;                                                                     // (There is always one to do here.)
+    cycles -= fetchCycles;
+    if ((op >> 28) != 14) goto *conditions[op >> 28];
+always:
+    goto WHERE(op);
 
 next:
-    if (UNLIKELY(cycles <= 0)) { target = PC_NEXT & CPUARM_PC_MASK;goto stopped; }
-    if (UNLIKELY(((uintptr_t)ip & (CPUARM_PAGE_SIZE - 1)) == 0)) { target = PC_NEXT;goto newPage; }
-fetch:
-    op = *ip++;
-    cycles -= fetchCycles;
-    if ((op >> 28) != 14) {
-        bool pass;
-        switch (op >> 28) {
-            case 0x0: pass = z == 0;break;                                          // EQ
-            case 0x1: pass = z != 0;break;                                          // NE
-            case 0x2: pass = c;break;                                               // CS
-            case 0x3: pass = !c;break;                                              // CC
-            case 0x4: pass = n >> 31;break;                                         // MI
-            case 0x5: pass = !(n >> 31);break;                                      // PL
-            case 0x6: pass = v >> 31;break;                                         // VS
-            case 0x7: pass = !(v >> 31);break;                                      // VC
-            case 0x8: pass = c && z != 0;break;                                     // HI
-            case 0x9: pass = !c || z == 0;break;                                    // LS
-            case 0xA: pass = (int32_t)(n ^ v) >= 0;break;                           // GE
-            case 0xB: pass = (int32_t)(n ^ v) < 0;break;                            // LT
-            case 0xC: pass = z != 0 && (int32_t)(n ^ v) >= 0;break;                 // GT
-            case 0xD: pass = z == 0 || (int32_t)(n ^ v) < 0;break;                  // LE
-            default:  pass = false;break;                                           // NV
-        }
-        if (!pass) goto next;
-    }
-    switch ((op >> 20) & 0xFF) {
-        DATA_PROCESSING(0x00,OPERAND_REGISTER)
-        DATA_PROCESSING(0x20,OPERAND_IMMEDIATE)
-        case 0x10: case 0x12: case 0x14: case 0x16:                                 // TST and so on without S are nothing, or SWP
-            if ((op & 0x90) == 0x90) goto multiply;
-            if (op & 0x10) cycles--;
-            goto next;
-        case 0x30: case 0x32: case 0x34: case 0x36:
-            goto next;
+    NEXT
 
-        EIGHT(0x40): STORE(BY_NUMBER,PUT_WORD)
-        EIGHT(0x41): LOAD_WORD(BY_NUMBER)
-        EIGHT(0x44): STORE(BY_NUMBER,PUT_BYTE)
-        EIGHT(0x45): LOAD_BYTE(BY_NUMBER)
-        EIGHT(0x60): if (UNLIKELY(op & 0x10)) goto undefined; STORE(BY_REGISTER,PUT_WORD)
-        EIGHT(0x61): if (UNLIKELY(op & 0x10)) goto undefined; LOAD_WORD(BY_REGISTER)
-        EIGHT(0x64): if (UNLIKELY(op & 0x10)) goto undefined; STORE(BY_REGISTER,PUT_BYTE)
-        EIGHT(0x65): if (UNLIKELY(op & 0x10)) goto undefined; LOAD_BYTE(BY_REGISTER)
+outOfTime:
+    target = PC_NEXT & CPUARM_PC_MASK;
+    goto stopped;
+endOfPage:
+    target = PC_NEXT;
+    goto newPage;
 
-        case 0x80 ... 0x9F: {                                                       // LDM and STM
-            const uint32_t base = RN;
-            const int registers = __builtin_popcount(op & 0xFFFF);
-            const bool isUp = (op & 0x00800000) != 0;
-            moved = isUp ? base + registers * 4 : base - registers * 4;
-            address = isUp ? base : moved;                                          // The lowest, whichever way it goes
-            if (((op & 0x01000000) != 0) == isUp) address += 4;
-            const uintptr_t entry = LIKELY(address < 0x4000000) ? cpuarmMap[address >> CPUARM_PAGE_SHIFT] : 0;
-            if (UNLIKELY(registers == 0 || (op & 0x00400000) || !(entry & ((op & 0x00100000) ? reading : writing)) ||
-                         (address & (CPUARM_PAGE_SIZE - 1)) + registers * 4 > CPUARM_PAGE_SIZE)) goto slowBlock;
-            const int rn = (op >> 16) & 15;
-            uint32_t *m = (uint32_t *)(ON_HOST & ~(uintptr_t)3),*to = r;
-            uint32_t list = op & 0x7FFF;
-            if (op & 0x00100000) {
-                cycles -= registers + CPUARM_NCYCLE;
-                if ((op & 0x00200000) && rn != 15) r[rn] = moved;                   // First, as the base may be loaded
-                for (;list != 0;list >>= 1,to++) if (list & 1) *to = *m++;
-                if (op & 0x8000) { cycles -= 1 + CPUARM_NCYCLE;JUMP(*m); }
-            } else {
-                cycles -= registers + 2 * CPUARM_NCYCLE - 2;
-                bool isFirst = (op & 0x00200000) && rn != 15;                       // The base is written after the first is stored.
-                for (;list != 0;list >>= 1,to++) if (list & 1) {
-                    *m++ = *to;
-                    if (UNLIKELY(isFirst)) { r[rn] = moved;isFirst = false; }
-                }
-                if (op & 0x8000) *m = (PC_NEXT + 8) | PSR_NOW;
-                if (UNLIKELY(isFirst)) r[rn] = moved;
-            }
-            goto next;
+isEQ:   if (z == 0) goto WHERE(op); goto next;
+isNE:   if (z != 0) goto WHERE(op); goto next;
+isCS:   if (c) goto WHERE(op); goto next;
+isCC:   if (!c) goto WHERE(op); goto next;
+isMI:   if ((int32_t)n < 0) goto WHERE(op); goto next;
+isPL:   if ((int32_t)n >= 0) goto WHERE(op); goto next;
+isVS:   if ((int32_t)v < 0) goto WHERE(op); goto next;
+isVC:   if ((int32_t)v >= 0) goto WHERE(op); goto next;
+isHI:   if (c && z != 0) goto WHERE(op); goto next;
+isLS:   if (!c || z == 0) goto WHERE(op); goto next;
+isGE:   if ((int32_t)(n ^ v) >= 0) goto WHERE(op); goto next;
+isLT:   if ((int32_t)(n ^ v) < 0) goto WHERE(op); goto next;
+isGT:   if (z != 0 && (int32_t)(n ^ v) >= 0) goto WHERE(op); goto next;
+isLE:   if (z == 0 || (int32_t)(n ^ v) < 0) goto WHERE(op); goto next;
+
+#define IS_LOGIC    0                                                               // Those that don't need the shifter's carry
+    FOUR_KINDS(00,DO_PLAIN,a & b)
+    FOUR_KINDS(02,DO_PLAIN,a ^ b)
+    FOUR_KINDS(04,DO_PLAIN,a - b)
+    FOUR_KINDS(05,DO_S,a - b,SUBTRACT(a,b))
+    FOUR_KINDS(06,DO_PLAIN,b - a)
+    FOUR_KINDS(07,DO_S,b - a,SUBTRACT(b,a))
+    FOUR_KINDS(08,DO_PLAIN,a + b)
+    FOUR_KINDS(09,DO_S,a + b,ADDED)
+    FOUR_KINDS(0A,DO_CARRY,a,b,~(a ^ b))
+    FOUR_KINDS(0B,DO_CARRY_S,a,b,~(a ^ b))
+    FOUR_KINDS(0C,DO_CARRY,a,~b,a ^ b)
+    FOUR_KINDS(0D,DO_CARRY_S,a,~b,a ^ b)
+    FOUR_KINDS(0E,DO_CARRY,b,~a,a ^ b)
+    FOUR_KINDS(0F,DO_CARRY_S,b,~a,a ^ b)
+    FOUR_KINDS(15,DO_TEST,a - b,SUBTRACT(a,b))
+    FOUR_KINDS(17,DO_TEST,a + b,ADDED)
+    FOUR_KINDS(18,DO_PLAIN,a | b)
+    FOUR_KINDS(1A,DO_PLAIN,b)
+    FOUR_KINDS(1C,DO_PLAIN,a & ~b)
+    FOUR_KINDS(1E,DO_PLAIN,~b)
+#undef IS_LOGIC
+#define IS_LOGIC    1
+    FOUR_KINDS(01,DO_S,a & b,LOGIC)
+    FOUR_KINDS(03,DO_S,a ^ b,LOGIC)
+    FOUR_KINDS(11,DO_TEST,a & b,LOGIC)
+    FOUR_KINDS(13,DO_TEST,a ^ b,LOGIC)
+    FOUR_KINDS(19,DO_S,a | b,LOGIC)
+    FOUR_KINDS(1B,DO_S,b,LOGIC)
+    FOUR_KINDS(1D,DO_S,a & ~b,LOGIC)
+    FOUR_KINDS(1F,DO_S,~b,LOGIC)
+#undef IS_LOGIC
+
+nothing:                                                                            // TST and so on without S
+    if (op & 0x10) cycles--;
+    goto next;
+
+    EACH_SINGLE(THREE_SINGLES,NONE)
+
+block: {                                                                            // LDM and STM
+    const uint32_t base = RN;
+    const int registers = __builtin_popcount(op & 0xFFFF);
+    const bool isUp = (op & 0x00800000) != 0;
+    moved = isUp ? base + registers * 4 : base - registers * 4;
+    address = isUp ? base : moved;                                                  // The lowest, whichever way it goes
+    if (((op & 0x01000000) != 0) == isUp) address += 4;
+    const uintptr_t entry = LIKELY(address < 0x4000000) ? cpuarmMap[address >> CPUARM_PAGE_SHIFT] : 0;
+    if (UNLIKELY(registers == 0 || (op & 0x00400000) || !(entry & ((op & 0x00100000) ? reading : writing)) ||
+                 (address & (CPUARM_PAGE_SIZE - 1)) + registers * 4 > CPUARM_PAGE_SIZE)) goto slowBlock;
+    const int rn = (op >> 16) & 15;
+    uint32_t *m = (uint32_t *)(ON_HOST & ~(uintptr_t)3),*to = r;
+    uint32_t list = op & 0x7FFF;
+    if (op & 0x00100000) {
+        cycles -= registers + CPUARM_NCYCLE;
+        if ((op & 0x00200000) && rn != 15) r[rn] = moved;                           // First, as the base may be loaded
+        for (;list != 0;list >>= 1,to++) if (list & 1) *to = *m++;
+        if (op & 0x8000) { cycles -= 1 + CPUARM_NCYCLE;JUMP(*m); }
+    } else {
+        cycles -= registers + 2 * CPUARM_NCYCLE - 2;
+        bool isFirst = (op & 0x00200000) && rn != 15;                               // The base is written after the first is stored.
+        for (;list != 0;list >>= 1,to++) if (list & 1) {
+            *m++ = *to;
+            if (UNLIKELY(isFirst)) { r[rn] = moved;isFirst = false; }
         }
-        case 0xB0 ... 0xBF:                                                         // BL
-            r[14] = (PC_NEXT & CPUARM_PC_MASK) | PSR_NOW;
-            __attribute__((fallthrough));
-        case 0xA0 ... 0xAF:                                                         // B
-            cycles -= 1 + CPUARM_NCYCLE;
-            JUMP(PC_NEXT + 4 + (uint32_t)((int32_t)(op << 8) >> 6))
-        case 0xF0 ... 0xFF:
-            EXCEPTION(CPUARM_VEC_SWI,CPUARM_MODE_SVC,PC_NEXT)
-        default:
-            goto undefined;
+        if (op & 0x8000) *m = (PC_NEXT + 8) | PSR_NOW;
+        if (UNLIKELY(isFirst)) r[rn] = moved;
     }
+    goto next;
+}
+branchLink:                                                                         // BL
+    r[14] = (PC_NEXT & CPUARM_PC_MASK) | PSR_NOW;
+branch:                                                                             // B
+    cycles -= 1 + CPUARM_NCYCLE;
+    JUMP(PC_NEXT + 4 + (uint32_t)((int32_t)(op << 8) >> 6))
+call:
+    EXCEPTION(CPUARM_VEC_SWI,CPUARM_MODE_SVC,PC_NEXT)
 
 multiply:                                                                           // MUL, MLA, and what isn't anything
     if (UNLIKELY((op & 0x0FC000F0) != 0x00000090)) {

@@ -28,6 +28,7 @@
 #endif
 
 #define USED(l)         (offsetof(ARCLINE,data) + (l)->bytes)
+#define EDGE            ((shape.x < 44) ? shape.x : 44)                             // Pixels, of the border
 #define MOST_LINES      (DSP_HEIGHT)
 #define HALF            (3)                                                         // Of a scale : each two pixels are three
 
@@ -171,7 +172,17 @@ static void KEEPINRAM(_Do)(const ARCLINE *l) {
     memset(pixels + l->width,0,16 * 4);
     uint8_t *buffer = DSPRowBuffer();
     _Widen((uint32_t *)(buffer + shape.x * DSP_BYTES_PER_PIXEL),pixels,l->width,shape.scale);
-    DSPRowOutput(buffer,shape.x * DSP_BYTES_PER_PIXEL,shape.used * DSP_BYTES_PER_PIXEL,y,rows);
+    int first = shape.x * DSP_BYTES_PER_PIXEL,end = first + shape.used * DSP_BYTES_PER_PIXEL;
+    if (shape.x > 0) {                                                              // The board copies pieces of 128 bytes, so give it whole ones.
+        const uint32_t c = _Colour(border);
+        for (int side = 0;side < 2;side++) {
+            uint8_t *p = buffer + ((side == 0) ? shape.x - EDGE : shape.x + shape.used) * DSP_BYTES_PER_PIXEL;
+            for (int i = 0;i < EDGE;i++) { *p++ = c;*p++ = c >> 8;*p++ = c >> 16; }
+        }
+    }
+    first &= ~127;end = (end + 127) & ~127;
+    if (end > DSP_STRIDE) end = DSP_STRIDE;
+    DSPRowOutput(buffer,first,end - first,y,rows);
 }
 
 // *******************************************************************************************
@@ -191,7 +202,7 @@ void VIDFlush(void) { }
 void VIDEnd(void) { }
 
 #else
-#define JOBS            (1024)                                                      // More than a frame, and a power of 2
+#define JOBS            (64)                                                        // In internal RAM, which is quicker to fill. A power of 2
 #define WAKE_AT         (8)                                                         // Waking the task costs more than queueing.
 #define VIDEO_CORE      (1)
 #define VIDEO_PRIORITY  (3)                                                         // Below the sound's and USB's
@@ -238,7 +249,8 @@ void VIDFlush(void) {
 }
 
 static bool _QueueInitialise(void) {
-    jobs = _Allocate(JOBS * sizeof(ARCLINE));
+    jobs = heap_caps_calloc(JOBS,sizeof(ARCLINE),MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (jobs == NULL) jobs = _Allocate(JOBS * sizeof(ARCLINE));
     if (jobs == NULL) return false;
     xTaskCreatePinnedToCore(_Task,"video",4096,NULL,VIDEO_PRIORITY,&task,VIDEO_CORE);
     DSPSetWait(VIDFlush);
