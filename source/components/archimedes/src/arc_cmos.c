@@ -24,6 +24,9 @@
 
 #define CMOS_ADDRESS    (0xA0)
 #define SIZE            (256)
+#define SETTINGS        (0x10)                                                      // Where RISC OS's settings start
+#define SETTINGS_SUM    (0x3F)
+#define YEAR            (0xC0)                                                      // The year, and then the century
 #define SAVE_FRAMES     (50)
 
 typedef enum { IDLE,ADDRESS,RECEIVING,SENDING } CMOSMODE;
@@ -99,6 +102,22 @@ void CMOSReset(void) {
 }
 
 /**
+ * @brief      The chip only counts four years, so RISC OS keeps the year in its settings : put this one there. RISC OS 3's have
+ *             a sum, in their last byte, which is kept right. RISC OS 2 has nothing there.
+ */
+static void _CMOSYear(void) {
+    const time_t now = time(NULL);
+    const struct tm copy = *localtime(&now);
+    const uint8_t year = (uint8_t)(copy.tm_year % 100),century = (uint8_t)(19 + copy.tm_year / 100);
+    uint8_t sum = 1;
+    for (int i = SETTINGS;i < SIZE;i++) if (i != SETTINGS_SUM) sum += cmos.ram[i];
+    if (sum != cmos.ram[SETTINGS_SUM] && cmos.ram[SETTINGS_SUM] != 0) return;       // Being changed, or not set yet.
+    const uint8_t change = (uint8_t)(year - cmos.ram[YEAR] + century - cmos.ram[YEAR+1]);
+    if (sum == cmos.ram[SETTINGS_SUM]) cmos.ram[SETTINGS_SUM] += change;
+    cmos.ram[YEAR] = year;cmos.ram[YEAR+1] = century;
+}
+
+/**
  * @brief      The data line as the chip drives it.
  *
  * @return     false if it is holding it low
@@ -138,6 +157,7 @@ static bool _CMOSByte(uint8_t byte) {
  */
 static uint8_t _CMOSNextByte(void) {
     if (cmos.pointer >= 1 && cmos.pointer <= 6) _CMOSTime();
+    if (cmos.pointer == YEAR || cmos.pointer == YEAR+1) _CMOSYear();
     return cmos.ram[cmos.pointer++];
 }
 
