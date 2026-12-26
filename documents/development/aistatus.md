@@ -9,7 +9,6 @@ For whoever picks this up. Read it first, then `plans.md`.
 - `../validation.md` has what was tried. Nobody has listened to the sound.
 - The ROMs are in `build/roms/a3000` here, and on the board's card.
 - RISC OS 3 takes about 900 frames to start. A script should wait for 1100, as `-type` does.
-- `/aux/systems/waiting/a3000` is an earlier attempt, for its notes.
 
 ## The rules
 
