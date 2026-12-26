@@ -38,7 +38,7 @@
 //      TYPE <text>                 Type it
 //      JOYSTICK <bits>             Hold the gamepad : 1 left, 2 right, 4 up, 8 down, 10 and 20 its buttons
 //      MOUSE <dx> <dy> [<buttons>] Move it, by 16 bits each : 1 left, 2 right, 4 middle
-//      DISK <drive> [<name>]       OK <name> : what is in a drive (0 or 1), or put one in, or - for none
+//      DISK <drive> [<name>]       OK <name> : what is in a drive (0, 1, or 4 : the hard disk), or put one in, or - for none
 //      PAUSE, RESUME               Stop and start it
 //      RUN <frames>                Run that many frames, then pause
 //      TURBO [<n>]                 OK <n> : the ARM's, 0 or 1
@@ -367,13 +367,21 @@ static void _Joystick(void) {
     _Reply("OK");
 }
 
+#define HARD_DISK       (4)                                                         // As RISC OS numbers it
+
 static void _Disk(void) {
     char name[FS_MAXFILENAMESIZE+1];
     uint32_t drive;
-    if (!_Number(1,&drive) || drive >= ARC_DRIVES) { _Error("drive",0);return; }
-    if (argumentCount > 2 && (!_Name(2,name) || !DSKInsert(drive,(strcmp(name,"-") == 0) ? "" : name))) { _Error("open",0);return; }
+    if (!_Number(1,&drive) || (drive >= ARC_DRIVES && drive != HARD_DISK)) { _Error("drive",0);return; }
+    if (argumentCount > 2) {
+        bool isIn = _Name(2,name);
+        const char *file = (strcmp(name,"-") == 0) ? "" : name;
+        if (isIn) isIn = (drive == HARD_DISK) ? IDEInsert(file) : DSKInsert(drive,file);
+        if (!isIn) { _Error("open",0);return; }
+    }
+    const char *where = (drive == HARD_DISK) ? IDEWhere() : DSKWhere(drive);
     _Reply("OK ");
-    _AddHex((const uint8_t *)DSKWhere(drive),strlen(DSKWhere(drive)));
+    _AddHex((const uint8_t *)where,strlen(where));
 }
 
 static void _Type(void) {

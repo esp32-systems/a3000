@@ -11,7 +11,8 @@
 //
 //          $0000000    32MB of logical memory, as MEMC's entries say
 //          $2000000    The memory itself : only for the supervisor, as is all but the ROM from here on
-//          $3000000    IOC, and the chips and expansion cards that it chooses
+//          $3000000    An expansion card : the hard disk (arc_ide.c)
+//          $3200000    IOC, and the chips and expansion cards that it chooses
 //          $3400000    Written, VIDC. Read, a second ROM, which isn't there
 //          $3600000    Written, MEMC's registers
 //          $3800000    Read, the ROM. Written, MEMC's entries
@@ -37,6 +38,7 @@
 #define ROM_START       (0x3800000)
 #define LEAST_PIECE     (16)                                                        // Cycles
 #define TURBO_MOST      (64)
+#define CARD_WAIT       (6)                                                         // For the hard disk's registers
 
 ARCSTATE arc;
 
@@ -88,7 +90,11 @@ uint32_t KEEPINRAM(CPUARMSlowRead)(uint32_t address,bool isByte) {
         MEMCEndROMAtZero();
         if (address < 0x3000000) return CPUARMSlowRead(address,isByte);
     }
-    if (address < 0x3200000) return isByte ? 0xFF : 0xFFFFFFFF;                     // No expansion cards
+    if (address < 0x3200000) {                                                      // No other expansion cards
+        if ((address & 0x3FFC000) != 0x3000000) return isByte ? 0xFF : 0xFFFFFFFF;
+        CPUARMAddCycles(CARD_WAIT);
+        return IDERead(address,isByte);
+    }
     _Wait(address);
     const int select = (address >> 16) & 7;
     const uint8_t d = (select == 0) ? IOCRead(address) : IOReadChip(select,address);
@@ -110,7 +116,10 @@ void KEEPINRAM(CPUARMSlowWrite)(uint32_t address,uint32_t data,bool isByte) {
         MEMCEndROMAtZero();
         if (address < 0x3000000) { CPUARMSlowWrite(address,data,isByte);return; }
     }
-    if (address < 0x3200000) return;
+    if (address < 0x3200000) {
+        if ((address & 0x3FFC000) == 0x3000000) { CPUARMAddCycles(CARD_WAIT);IDEWrite(address,data); }
+        return;
+    }
     _Wait(address);
     const int select = (address >> 16) & 7;
     if (select == 0) IOCWrite(address,data >> 16); else IOWriteChip(select,address,data >> 16);
@@ -195,7 +204,7 @@ int ARCGetSystem(void) { return nextSystem; }
 void ARCSetSystem(int version) { nextSystem = (version == 2) ? 2 : 3; }
 
 static void _Reset(bool isPowerOn) {
-    DSKReset();
+    DSKReset();IDEReset();
     MEMCReset();
     VIDCReset();
     IOCReset(isPowerOn);
@@ -264,11 +273,11 @@ int ARCFrameTime(void) { return (int)((int64_t)frameCycles * 1000000 / ARC_CLOCK
 void KEEPINRAM(ARCRunFrame)(bool draw) {
     const int64_t before = pieceStart;
     rate = turbo ? turboRate : 1;
-    KEYScan();DSKUpdate();CMOSUpdate();
+    KEYScan();DSKUpdate();IDEUpdate();CMOSUpdate();
     if (draw) { VIDNext()->line = ARC_LINE_START;VIDQueue(); }
     for (int line = 0;line < VIDCFrameLines();line++) {
-        const int64_t end = pieceStart + VIDCLineCycles();
-        const int stolen = VIDCStartLine(line,draw);
+        const int cycles = VIDCLineCycles(),stolen = VIDCStartLine(line,draw) + VIDCSoundCycles(cycles);
+        const int64_t end = pieceStart + cycles;
         _RunFor((int)(end - pieceStart),stolen);
         AUDAdvance(pieceStart);
         #ifdef CPU_DEBUGGER

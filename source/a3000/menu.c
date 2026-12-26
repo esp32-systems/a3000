@@ -74,7 +74,8 @@ static int selected = 0;
 static uint8_t keyQueue[KEYS];                                                      // From the keyboard's handler
 static uint32_t keysIn = 0,keysOut = 0;
 static bool browsing = false;                                                       // Choosing a file
-static int browsingFor = 0;                                                         // This drive
+static int browsingFor = 0;                                                         // This drive, or
+#define HARD            (ARC_DRIVES)                                                // the hard disk
 static ENTRY *entries = NULL;                                                       // What is in the directory
 static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
 static char directory[FS_MAXFILENAMESIZE+1] = "";                                   // Where it is looking
@@ -113,6 +114,8 @@ static void _File(const char *where,char *buffer,int size) { snprintf(buffer,siz
 static void _Disk0(char *buffer,int size) { _File(DSKWhere(0),buffer,size); }
 static void _Disk1(char *buffer,int size) { _File(DSKWhere(1),buffer,size); }
 
+static void _Hard(char *buffer,int size) { _File(IDEWhere(),buffer,size); }
+
 static void _Speed(char *buffer,int size) {
     const int speed = ARCGetSpeed();
     if (speed > 1) snprintf(buffer,size,"%d times",speed);                          // (-speed or control.py)
@@ -138,6 +141,7 @@ static void _ChangePad(int direction) { KEYSetPad(KEYGetPad() + direction); }
 static void _Browse(int what);
 static void _Browse0(void) { _Browse(0); }
 static void _Browse1(void) { _Browse(1); }
+static void _BrowseHard(void) { _Browse(HARD); }
 
 static const ITEM items[] = {
     { "Restart",NULL,NULL,_Reset },
@@ -148,6 +152,7 @@ static const ITEM items[] = {
     { NULL,NULL,NULL,NULL },
     { "Drive 0",_Disk0,NULL,_Browse0 },
     { "Drive 1",_Disk1,NULL,_Browse1 },
+    { "Hard disk",_Hard,NULL,_BrowseHard },
     { NULL,NULL,NULL,NULL },
     { "ARM",_Turbo,_ChangeTurbo,NULL },
     { "Speed",_Speed,_ChangeSpeed,NULL },
@@ -177,7 +182,8 @@ static int _Compare(const void *a,const void *b) {
 }
 
 static bool _IsWanted(const char *name) {
-    static const char *disks[] = { ".adf",".adl",".img",".ima",".st",NULL };
+    static const char *floppies[] = { ".adf",".adl",".img",".ima",".st",NULL },*hard[] = { ".hdf",NULL };
+    const char **disks = (browsingFor == HARD) ? hard : floppies;
     const char *type = strrchr(name,'.');
     for (const char **t = disks;type != NULL && *t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
     return false;
@@ -209,8 +215,8 @@ static void _Browse(int what) {
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    const char *last = DSKWhere(what);
-    if (last[0] == '\0') last = DSKWhere(what ? 0 : 1);
+    const char *last = (what == HARD) ? IDEWhere() : DSKWhere(what);
+    if (last[0] == '\0') last = DSKWhere((what == 0) ? 1 : 0);
     snprintf(directory,sizeof(directory),"%s",(last[0] == '/') ? last : "/");       // It starts where the last one is.
     char *slash = strrchr(directory,'/');
     slash[(slash == directory) ? 1 : 0] = '\0';
@@ -237,7 +243,8 @@ static void _ChooseEntry(void) {
     strcat(name,e->name);
     if (e->isDirectory) { strcpy(directory,name);_ReadDirectory();return; }         // Into one
     if (strcmp(e->name,NOTHING_IN) == 0) name[0] = '\0';
-    if (!DSKInsert(browsingFor,name)) { _Say("It can't be used");return; }
+    if (!((browsingFor == HARD) ? IDEInsert(name) : DSKInsert(browsingFor,name))) { _Say("It can't be used");return; }
+    if (browsingFor == HARD) _Say("Restart it now");
     settingsChanged = true;browsing = false;
 }
 
@@ -271,7 +278,7 @@ static void _DrawCharacter(uint8_t *fb,int column,int row,uint8_t c,uint32_t ink
  * @brief      Work out what is shown, and draw it.
  */
 static void _Draw(void) {
-    static const char *titles[] = { "Drive 0","Drive 1" };
+    static const char *titles[] = { "Drive 0","Drive 1","Hard disk" };
     const char *title = browsing ? titles[browsingFor] : "BBC A3000";
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';

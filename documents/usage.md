@@ -15,6 +15,7 @@ It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
 | --- | --- |
 | `-load <file>` | A disk from the PC, in drive 0, and start it (as with SHIFT held) |
 | `-0 <path>` `-1 <path>` | A disk on the storage, in that drive |
+| `-hard <path>` | A hard disk on the storage : see below |
 | `-memory <k>` | `1024` or `4096` |
 | `-riscos <n>` | `3` for 3.11, `2` for 2.01 |
 | `-turbo` | The ARM as fast as it will go |
@@ -34,6 +35,20 @@ Some disks start by themselves : for those, choose "Start the disk" in the menu.
 Old games may not like RISC OS 3. Try 2.01, or 1M of memory.
 
 RISC OS uses all three of the mouse's buttons : left chooses, the middle one is always for a menu, and right is "adjust".
+
+## The hard disk
+
+It is for RISC OS 3.11. First make an empty one, already formatted, here of 100 megabytes :
+
+```
+python3 source/scripts/harddisk.py disk.hdf 100
+```
+
+Put it on the SD card, choose it as "Hard disk" in the menu, then Restart. It is on the icon bar, as drive 4. RISC OS needs no settings changed.
+
+Copy things to it by dragging them from a disk's window to its own. What was written is kept when it has been quiet for a second, so wait for that before turning the power off.
+
+Another emulator's `.hdf` works too, if it has only the disk's sectors.
 
 ## Keys
 

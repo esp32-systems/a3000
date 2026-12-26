@@ -2,7 +2,8 @@
 
 ## What it hasn't got
 
-- **A hard disk**, or any expansion card.
+- Any expansion card but the hard disk's.
+- A hard disk in RISC OS 2, which knows only of an older kind. It is there in 3.11.
 - The serial port, the printer and Econet.
 - A coprocessor. The A3000 has none either, but floating point can be added to some others. RISC OS does it in software.
 - 1.6M disks, which the A3000 can't read either.
@@ -10,10 +11,11 @@
 
 ## What differs
 
-- **The ARM's time** is counted by what each instruction does : how many sequential and other cycles. It isn't exact. DMA for the picture and sound doesn't slow it, but on a real one it does.
+- **The ARM's time** is counted by what each instruction does : how many sequential and other cycles. It isn't exact. The DMA for the picture and the sound takes its time from it, but all at once at the start of each line.
 - Changes to the palette in the middle of a line are seen from the next line. In the middle of a screen they are right.
 - Everything on a disk is where it should be on the track, but the whole track is remade from the sectors, so the gaps are only like a real one's.
-- The disk drive makes no noise.
+- The hard disk's card isn't any one that was made. It has its own ROM, and is quicker than a real one : a sector takes no time to find.
+- The disk drives make no noise.
 - The memory is 1M or 4M. 2M was sold too.
 
 ## On the board

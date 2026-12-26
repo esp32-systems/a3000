@@ -12,7 +12,7 @@
 //          1   The WD1772              5   The printer's data, and the latches
 //          2   Econet : not fitted     6   The expansion cards' interrupts : none
 //          3   The 6551 : nothing is connected to it
-//          4   The internal card : not fitted
+//          4   The hard disk's card (arc_ide.c)
 //
 
 #include <string.h>
@@ -35,6 +35,7 @@ uint8_t KEEPINRAM(IOReadChip)(int select,uint32_t address) {
     switch (select) {
         case 1:     return DSKRead(reg);
         case 3:     return (reg == 1) ? ACIA_EMPTY | ACIA_NO_DCD | ACIA_NO_DSR : (reg == 2) ? aciaCommand : (reg == 3) ? aciaControl : 0;
+        case 4:     return IDEReadROM(address);
         case 5:     return ((address & 0xFC) == 0x18 || (address & 0xFC) == 0x40 || (address & 0xFC) == 0x50) ? 0 : 0xFF; // ($50 : a later chip's name)
         case 6:     return (reg & 1) ? cardMask : 0;
     }

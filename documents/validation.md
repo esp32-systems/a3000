@@ -18,6 +18,8 @@ On the PC, 25th and 26th December 2026, unless it says otherwise. Nobody has lis
 | The time | Right in both, with the year |
 | BASIC | Runs, and saves a program to a disk |
 | Formatting | A blank file becomes an E format disk, and is read again |
+| The hard disk | Of 4, 20, 100, 270 and 500M : mounted, written to, and `*CheckMap` says "Map good", also after a restart. A whole disk was copied to one : all 1255 of its sectors that aren't blank are the same |
+| A restart during the very first start, 1 to 8 seconds in | It has its usual settings, and its desktop |
 | 1M | Starts |
 | The sound | BASIC's `SOUND` : three notes an octave apart are measured at 258.4, 517.2 and 1034.4Hz |
 

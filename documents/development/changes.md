@@ -1,5 +1,11 @@
 # Changes, newest first
 
+## 26th December 2026 : version 1.2
+
+- **A hard disk**, for RISC OS 3.11 : "Hard disk" in the menu, `-hard`, or drive 4 in `control.py`. `source/scripts/harddisk.py` makes an empty one, of 4 to 500 megabytes.
+- If it was restarted during its very first start, it could lose its settings for good, and then have no desktop. It makes them again now.
+- The sound's DMA takes the ARM's time, as the picture's did already.
+
 ## 26th December 2026 : version 1.1
 
 - **The board's green LED flashes while something loads.**

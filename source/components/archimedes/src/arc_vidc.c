@@ -66,6 +66,19 @@ static void KEEPINRAM(_Fetch)(uint8_t *to,int bytes) {
 }
 
 /**
+ * @brief      The cycles that the sound's DMA takes in a line : 16 bytes at a time.
+ */
+int KEEPINRAM(VIDCSoundCycles)(int line) {
+    static int since = 0;
+    if (!(arc.memc.control & MEMC_SOUND_DMA)) return 0;
+    const int period = 16 * (vidc.soundRate + 2) * (ARC_CLOCK / 1000000);
+    since += line;
+    const int fetches = since / period;
+    since -= fetches * period;
+    return fetches * DMA_CYCLES;
+}
+
+/**
  * @brief      A line begins : draw it, if it is part of the picture.
  *
  * @return     The cycles that the ARM waits for the DMA

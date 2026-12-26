@@ -63,6 +63,7 @@ typedef struct {
 #define IRQA_FORCE      (0x80)
 #define IRQB_SOUND      (0x02)
 #define IRQB_SERIAL     (0x04)
+#define IRQB_HARD_DISK  (0x20)                                                      // Any expansion card's
 #define IRQB_CHANGED    (0x10)                                                      // A disk has been taken out, or put in
 #define IRQB_KEY_SENT   (0x40)
 #define IRQB_KEY_IN     (0x80)
@@ -181,6 +182,7 @@ void VIDCReset(void);
 void VIDCWrite(uint32_t data);
 int VIDCLineCycles(void);
 int VIDCFrameLines(void);
+int VIDCSoundCycles(int line);                                                      // What the sound's takes, in a line of so many
 int VIDCStartLine(int line,bool draw);                                              // Gives the cycles that its DMA takes from the ARM
 //      arc_video.c
 bool VIDInitialise(void);
@@ -215,6 +217,7 @@ void CMOSReset(void);
 void CMOSLines(bool clock,bool data);
 bool CMOSData(void);
 bool CMOSLoad(const char *name);                                                    // false if it isn't there, so it is empty
+bool CMOSIsMade(void);                                                              // false if RISC OS hasn't made its settings yet
 bool CMOSUpdate(void);                                                              // Each frame : saves it, when it is quiet
 void CMOSSave(void);
 //      arc_disk.c
@@ -231,6 +234,16 @@ void DSKLatch(void);                                                            
 bool DSKIsReady(void);
 uint8_t DSKRead(int reg);
 void DSKWrite(int reg,uint8_t data);
+//      arc_ide.c
+bool IDEInsert(const char *name);                                                   // On the storage, or "" for none. Then ARCReset()
+const char *IDEWhere(void);
+bool IDEIsBusy(void);
+void IDEReset(void);
+void IDESave(void);                                                                 // What was written
+void IDEUpdate(void);                                                               // Each frame
+uint32_t IDERead(uint32_t address,bool isByte);                                     // The card's registers, $3000000 to $3003FFF
+uint8_t IDEReadROM(uint32_t address);                                               // and its ROM
+void IDEWrite(uint32_t address,uint32_t data);
 //      arc_run.c
 bool ARCUpdate(void);                                                               // Run a frame, if it is time for one
 void ARCSetSpeed(int times);                                                        // 0 is flat out

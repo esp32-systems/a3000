@@ -1,6 +1,7 @@
 Options :
   -load <file>     a disk from the PC (.adf), in drive 0
   -0 or -1 <path>  a disk on the storage, in that drive
+  -hard <path>     a hard disk on the storage (.hdf)
   -memory <k>      1024 or 4096
   -riscos <n>      3 (3.11), or 2 (2.01)
   -turbo           the ARM as fast as it will go

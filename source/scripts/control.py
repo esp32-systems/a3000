@@ -451,7 +451,7 @@ def Main():
   reset [1024 | 4096]           turn it off and on, perhaps with that much memory (K)
   resetkey                      press the reset button
   sound                         what was played in the last 10ms
-  disk [drive] [name | -]       what is in the drives (0 and 1), or change it
+  disk [drive] [name | -]       what is in the drives (0, 1, and 4 : the hard disk), or change it
   joy <moves> ...               move the gamepad : up down left right fire second, one after another. Those
                                 joined with + go together (left+fire)
   mouse <across> <down> [n]     move it (decimal) ; buttons are 1 left, 2 right, 4 middle
@@ -548,8 +548,8 @@ def Run(link,words,args):
         link.Command("RESETKEY")
     elif command == "disk":
         Need(words,0,2,"disk [drive] [name | -]")
-        if words and words[0] not in ("0","1"): raise ControlError("The drives are 0 and 1")
-        for drive in words[0] if words else "01":
+        if words and words[0] not in ("0","1","4"): raise ControlError("The drives are 0 and 1, and 4 is the hard disk")
+        for drive in words[0] if words else "014":
             name = link.Command("DISK",drive,*[ Name(w) for w in words[1:] ],timeout = 60)
             print("{0} : {1}".format(drive,bytes.fromhex(name).decode("utf-8") or "nothing"))
     elif command == "joy":

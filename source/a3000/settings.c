@@ -77,6 +77,7 @@ void SETLoad(void) {
         *value++ = '\0';
         const int number = atoi(value);
         const int drive = (strncmp(line,"drive",5) == 0) ? line[5] - '0' : -1;
+        if (strcmp(line,"hard") == 0 && !IDEInsert(value)) LOG("There is no %s",value);
         if ( drive >= 0 && drive < ARC_DRIVES && !DSKInsert(drive,value)) LOG("There is no %s",value);
         for (int i = 0;i < SETTINGS;i++)
             if (strcmp(line,settings[i].name) == 0 && number >= settings[i].low && number <= settings[i].high) settings[i].set(number);
@@ -94,6 +95,7 @@ bool SETSave(void) {
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
     for (int i = 0;i < ARC_DRIVES;i++)
         if (DSKWhere(i)[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"drive%d %s\n",i,DSKWhere(i));
+    if (IDEWhere()[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"hard %s\n",IDEWhere());
     if (size >= (int)sizeof(data)) return false;
     if (STGIsAvailable()) FSCreateDirectory(DIRECTORY);                             // A new card hasn't got it.
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_WRITE | FSMODE_CREATE) : -1;

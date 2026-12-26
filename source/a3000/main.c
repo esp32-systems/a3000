@@ -13,6 +13,7 @@
 //
 //          -load <file>        A disk (from the PC, not the storage), and start it
 //          -0 -1 <path>        A disk on the storage, in that drive
+//          -hard <path>        A hard disk on the storage
 //          -memory <k>         1024 or 4096
 //          -riscos <n>         3 (3.11), or 2 (2.01)
 //          -turbo              The ARM as fast as it will go
@@ -68,6 +69,7 @@ static void _Options(void) {
         if (strcmp(option,"-dump") == 0) dumpFile = value;
         if (strcmp(option,"-type") == 0) typeText = value;
         if (strcmp(option,"-load") == 0) loadFile = value;
+        if (strcmp(option,"-hard") == 0 && !IDEInsert(value)) LOG("%s can't be used as a hard disk",value);
         if (option[0] == '-' && option[1] >= '0' && option[1] < '0' + ARC_DRIVES && option[2] == '\0' && !DSKInsert(option[1] - '0',value)) LOG("%s can't be used as a disk",value);
         if (strcmp(option,"-samples") == 0) samples = fopen(value,"wb");
     }
@@ -166,7 +168,7 @@ int MAINPROGRAM(void) {
         if (enough) break;
         COMUpdate();
     }
-    DSKSave();CMOSSave();
+    DSKSave();IDESave();CMOSSave();
     if (samples != NULL) fclose(samples);
     if (pictureFile != NULL && !_SavePicture()) return 1;
     if (dumpFile != NULL && !_SaveMemory()) return 1;

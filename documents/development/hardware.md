@@ -178,6 +178,25 @@ example. Registers are a word apart (address bits 2 up).
 | 6 | &3260000 | The backplane's podule interrupt state (+0) and mask (+4) |
 | 7 | &3270000 | External expansion |
 
+### The hard disk's card (the emulator's own)
+
+Slot 0. It isn't a card that was made. Its ROM (`card/hardcard.s`) is a byte to each word at &3240000 : an extended
+identity, then a module. Its interrupt is bit 0 of the first byte, and IOC's IRQ B bit 5. The registers are at
+&3002000 + n * 4, as a PC's port &1F0 + n, with the data's 16 bits on the bus's low half when read and its high when
+written. The other status, a PC's &3F6, is at &3002818.
+
+RISC OS 3.11's ADFS (2.67), as its code shows :
+
+- It has its own IDE routines. It uses the A5000's controller (&30107C0, IRQ B bit 3) only if `OS_ReadSysInfo` 2 finds
+  that machine's I/O chips. Otherwise it sends out service call &10801.
+- To claim that, a module gives R1 = 0, R2 = the registers, R3 = the address of its interrupt's status and R4 = the mask for
+  it, R5 and R6 the same to enable it (ADFS doesn't use them), and R7 and R8 = its routines to read and write a sector's
+  data, or 0 for ADFS's.
+- It asks when it starts, which is before a card's modules do. So this one starts ADFS again at service call &27, the end
+  of a reset.
+- How many IDE disks there are is bits 6-7 of the clock chip's byte &C7. The emulator sets it as the disk is put in or
+  taken out, and the sum with it.
+
 ### The WD1772
 
 | Offset | Read | Write |

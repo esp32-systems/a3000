@@ -101,7 +101,7 @@ bool ARCUpdate(void) {
     #endif
     if (draw) { lastDrawn = now;statistics.drawn++; }
     ARCRunFrame(draw);
-    if (DSKIsBusy()) STGLoading();                                                  // Flash the LED
+    if (DSKIsBusy() || IDEIsBusy()) STGLoading();                                                  // Flash the LED
     statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;

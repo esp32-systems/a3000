@@ -27,6 +27,7 @@
 #define SETTINGS        (0x10)                                                      // Where RISC OS's settings start
 #define SETTINGS_SUM    (0x3F)
 #define YEAR            (0xC0)                                                      // The year, and then the century
+#define ADFS_DISKS      (0xC7)                                                      // How many ADFS has. Bits 6-7 are the IDE ones.
 #define SAVE_FRAMES     (50)
 
 typedef enum { IDLE,ADDRESS,RECEIVING,SENDING } CMOSMODE;
@@ -45,6 +46,27 @@ static struct {
 static char fileName[FS_MAXFILENAMESIZE+1] = "";
 static bool isChanged = false;
 
+/**
+ * @brief      Is RISC OS 3's sum right ? It is the last byte of its settings.
+ *
+ * @param[out] sum     What it should be
+ */
+static bool _IsSumRight(uint8_t *sum) {
+    *sum = 1;
+    for (int i = SETTINGS;i < SIZE;i++) if (i != SETTINGS_SUM) *sum += cmos.ram[i];
+    return *sum == cmos.ram[SETTINGS_SUM];
+}
+
+/**
+ * @brief      Were they all made ? If RISC OS was stopped before it had, they are nearly all 0, and it wouldn't make them again.
+ */
+bool CMOSIsMade(void) {
+    uint8_t sum;
+    int used = 0;
+    for (int i = SETTINGS;i < SIZE;i++) used += i != YEAR && i != YEAR + 1 && i != SETTINGS_SUM && cmos.ram[i] != 0;
+    return used > 0 && (ARCGetSystem() == 2 || _IsSumRight(&sum));
+}
+
 bool CMOSLoad(const char *name) {
     snprintf(fileName,sizeof(fileName),"%s",name);
     memset(cmos.ram,0,SIZE);
@@ -52,7 +74,9 @@ bool CMOSLoad(const char *name) {
     if (h < 0) return false;
     const bool ok = FSRead(h,cmos.ram,SIZE) == SIZE;
     FSClose(h);
-    return ok;
+    if (ok && CMOSIsMade()) return true;
+    memset(cmos.ram,0,SIZE);
+    return false;
 }
 
 void CMOSSave(void) {
@@ -102,6 +126,17 @@ void CMOSReset(void) {
 }
 
 /**
+ * @brief      RISC OS 3 has to be told how many hard disks there are. It is asking, so say.
+ */
+static void _CMOSHardDisk(void) {
+    uint8_t sum;
+    const uint8_t disks = (cmos.ram[ADFS_DISKS] & 0x3F) | (IDEWhere()[0] ? 0x40 : 0);
+    if (ARCGetSystem() == 2 || !_IsSumRight(&sum) || disks == cmos.ram[ADFS_DISKS]) return;
+    cmos.ram[SETTINGS_SUM] += disks - cmos.ram[ADFS_DISKS];
+    cmos.ram[ADFS_DISKS] = disks;isChanged = true;
+}
+
+/**
  * @brief      The chip only counts four years, so RISC OS keeps the year in its settings : put this one there. RISC OS 3's have
  *             a sum, in their last byte, which is kept right. RISC OS 2 has nothing there.
  */
@@ -109,9 +144,8 @@ static void _CMOSYear(void) {
     const time_t now = time(NULL);
     const struct tm copy = *localtime(&now);
     const uint8_t year = (uint8_t)(copy.tm_year % 100),century = (uint8_t)(19 + copy.tm_year / 100);
-    uint8_t sum = 1;
-    for (int i = SETTINGS;i < SIZE;i++) if (i != SETTINGS_SUM) sum += cmos.ram[i];
-    if (sum != cmos.ram[SETTINGS_SUM] && cmos.ram[SETTINGS_SUM] != 0) return;       // Being changed, or not set yet.
+    uint8_t sum;
+    if (!_IsSumRight(&sum) && cmos.ram[SETTINGS_SUM] != 0) return;       // Being changed, or not set yet.
     const uint8_t change = (uint8_t)(year - cmos.ram[YEAR] + century - cmos.ram[YEAR+1]);
     if (sum == cmos.ram[SETTINGS_SUM]) cmos.ram[SETTINGS_SUM] += change;
     cmos.ram[YEAR] = year;cmos.ram[YEAR+1] = century;
@@ -158,6 +192,7 @@ static bool _CMOSByte(uint8_t byte) {
 static uint8_t _CMOSNextByte(void) {
     if (cmos.pointer >= 1 && cmos.pointer <= 6) _CMOSTime();
     if (cmos.pointer == YEAR || cmos.pointer == YEAR+1) _CMOSYear();
+    if (cmos.pointer == ADFS_DISKS) _CMOSHardDisk();
     return cmos.ram[cmos.pointer++];
 }
 

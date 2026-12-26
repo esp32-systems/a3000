@@ -63,7 +63,10 @@ void INPRestart(bool startsDisk) {
 }
 
 void INPFrame(void) {
+    static bool again = false;
     if (isNew && ++resetFrames == DELETE_FRAMES) {
+        if (!CMOSIsMade() && !again) { again = true;INPRestart(isStarting);return; } // It was reset, so didn't see Delete.
+        again = false;
         CMOSSave();
         isNew = false;KEYHold(0);
         if (isStarting) { ARCReset();KEYHold(KEY_LEFTSHIFT); }
