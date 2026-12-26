@@ -16,7 +16,11 @@
 //
 //          800K        5 of 1024 bytes on each track, numbered from 0 : ADFS's D and E. The end may be missing, if it is empty
 //          640K        16 of 256, also from 0 : its L, which the Master has too
-//          Others      Of 512, from 1 : a PC's or an ST's, of 9 or 10. The first sector says how many
+//          Others      Of 512, from 1 : a PC's or an ST's, of 9 or 10, or 18. The first sector says how many
+//          1600K       10 of 1024, from 0 : F, which only the later models can use, as they can those of 18. Their tracks are twice
+//                      as long
+//
+//      The later models have an 82C711 for these tracks instead (arc_upc.c).
 //
 
 #include <stdlib.h>
@@ -32,7 +36,8 @@
 #define MOST_TRACKS     (84)
 #define SAVE_FRAMES     (50)
 #define LARGE_SIZE      (655360)
-#define MOST_SIZE       (MOST_TRACKS * 2 * 5 * 1024)
+#define MOST_SIZE       (MOST_TRACKS * 2 * 10 * 1024)
+#define F_SIZE          (80 * 2 * 10 * 1024)
 
 #define LATCHA_SIDE     (0x10)
 #define LATCHA_MOTOR    (0x20)
@@ -40,14 +45,16 @@
 #define LATCHB_RUN      (0x08)
 
 typedef struct { int sectors,size,code,first; } FORMAT;                             // code : 1 for 256 bytes, 2 for 512, 3 for 1024
-static const FORMAT adfs = { 5,1024,3,0 },adfsL = { 16,256,1,0 };
+static const FORMAT adfs = { 5,1024,3,0 },adfsF = { 10,1024,3,0 },adfsL = { 16,256,1,0 };
 
 static char where[ARC_DRIVES][FS_MAXFILENAMESIZE+1];
 static FORMAT format[ARC_DRIVES];
 static bool hasChanged[ARC_DRIVES] = { true,true };                                 // Until the head moves with a disk in it
 
 const char *DSKWhere(int drive) { return where[drive]; }
-bool DSKIsBusy(void) { return FDCIsBusy(&arc.fdc); }
+bool DSKIsBusy(void) { return arc.isLater ? UPCIsBusy() : FDCIsBusy(&arc.fdc); }
+bool DSKHasChanged(int drive) { return hasChanged[drive]; }
+void DSKSeen(int drive) { if (arc.fdc.disk[drive].data != NULL) hasChanged[drive] = false; }
 
 static void *_Allocate(int size) {
     #ifdef RUNTIME
@@ -75,9 +82,11 @@ static uint8_t *_EndBlock(const uint8_t *from,uint8_t *p) {                     
     return p;
 }
 
+static int _TrackSize(const FORMAT *f) { return (f->sectors * f->size > 5500) ? TRACK_SIZE * 2 : TRACK_SIZE; }
+
 static void _MakeTrack(uint8_t *to,const uint8_t *sectors,const FORMAT *f,int track,int side) {
     uint8_t *p = _Fill(to,0x4E,40),*from;
-    const int gap = (TRACK_SIZE - 40) / f->sectors - f->size - 62;
+    const int all = _TrackSize(f),gap = (all - 40) / f->sectors - f->size - 62;
     for (int s = 0;s < f->sectors;s++) {
         p = _Fill(p,0,12);from = p;p = _Fill(p,0xA1,3);
         *p++ = 0xFE;*p++ = track;*p++ = side;*p++ = s + f->first;*p++ = f->code;
@@ -87,7 +96,7 @@ static void _MakeTrack(uint8_t *to,const uint8_t *sectors,const FORMAT *f,int tr
         p = _EndBlock(from,p + f->size);
         p = _Fill(p,0x4E,(gap > 90) ? 90 : gap);
     }
-    _Fill(p,0x4E,to + TRACK_SIZE - p);
+    _Fill(p,0x4E,to + all - p);
 }
 
 /**
@@ -96,14 +105,15 @@ static void _MakeTrack(uint8_t *to,const uint8_t *sectors,const FORMAT *f,int tr
  * @return     false if any of them aren't there, so it has been given another format.
  */
 static bool _TakeTrack(uint8_t *sectors,const uint8_t *b,const FORMAT *f) {
+    const int all = _TrackSize(f);
     int sector = -1;
     uint32_t got = 0;
-    for (int at = 0;at + 10 < TRACK_SIZE;at++) {
+    for (int at = 0;at + 10 < all;at++) {
         if (b[at] != 0xA1 || b[at + 1] != 0xA1 || b[at + 2] != 0xA1) continue;
         const uint8_t *p = b + at + 4;
         if (p[-1] == 0xFE) { sector = (p[3] == f->code) ? p[2] - f->first : -1;at += 9; }
         else if (p[-1] == 0xFB || p[-1] == 0xF8) {
-            if (sector >= 0 && sector < f->sectors && p + f->size <= b + TRACK_SIZE) {
+            if (sector >= 0 && sector < f->sectors && p + f->size <= b + all) {
                 memcpy(sectors + sector * f->size,p,f->size);
                 got |= 1u << sector;at += 3 + f->size;
             }
@@ -128,13 +138,15 @@ static int _FindFormat(const uint8_t *data,int size,FORMAT *f,int *tracks) {
     const int sectors = (size >= 512) ? data[0x18] | (data[0x19] << 8) : 0,sides = (size >= 512) ? data[0x1A] : 0;
     *tracks = TRACKS;
     if (size < 4096 || size > MOST_SIZE) return 0;
-    if (data[0x0B] == 0 && data[0x0C] == 2 && (sectors == 9 || sectors == 10) && (sides == 1 || sides == 2)) {
+    if (data[0x0B] == 0 && data[0x0C] == 2 && (sectors == 9 || sectors == 10 || sectors == 18) && (sides == 1 || sides == 2)) {
         *f = (FORMAT){ sectors,512,2,1 };
         *tracks = (size + sectors * sides * 512 - 1) / (sectors * sides * 512);
         return (*tracks <= MOST_TRACKS) ? sides : 0;
     }
     const bool isL = size <= LARGE_SIZE && (size == LARGE_SIZE || memcmp(data + 0x201,"Hugo",4) == 0);
     if (isL && memcmp(data + 0x401,"Hugo",4) != 0 && memcmp(data + 0x401,"Nick",4) != 0) { *f = adfsL;return 2; }
+    if (size == F_SIZE) { *f = adfsF;return 2; }
+    if (size > MOST_SIZE / 2) return 0;
     *f = adfs;
     if (size / (2 * 5 * 1024) > TRACKS) *tracks = size / (2 * 5 * 1024);            // (Some have a few more.)
     return 2;
@@ -178,7 +190,7 @@ bool DSKInsertData(int drive,const char *name,const uint8_t *data,int size) {
         new.sides = _FindFormat(data,size,&f,&new.tracks);
         if (new.sides == 0) return false;
         const int each = f.sectors * f.size;
-        new.trackSize = TRACK_SIZE;
+        new.trackSize = _TrackSize(&f);
         new.data = _Allocate(new.sides * new.tracks * new.trackSize);
         uint8_t *sectors = _Allocate(each);
         if (new.data == NULL || sectors == NULL) { free(new.data);free(sectors);return false; }
@@ -217,7 +229,7 @@ bool DSKInsert(int drive,const char *name) {
 
 void DSKUpdate(void) {
     static int quiet = 0;
-    quiet = FDCIsBusy(&arc.fdc) ? 0 : quiet + 1;
+    quiet = DSKIsBusy() ? 0 : quiet + 1;
     if (quiet == SAVE_FRAMES) DSKSave();
 }
 void DSKSave(void) { for (int i = 0;i < ARC_DRIVES;i++) _Save(i); }
@@ -231,6 +243,7 @@ void DSKSave(void) { for (int i = 0;i < ARC_DRIVES;i++) _Save(i); }
 #define US              (ARC_CLOCK / 1000000)
 
 static void KEEPINRAM(_Lines)(void) {
+    if (arc.isLater) return;
     IOCSetF(FIQ_DRQ,arc.fdc.request);IOCSetF(FIQ_INTRQ,arc.fdc.interrupt);
     IOCSetB(IRQB_CHANGED,arc.fdc.drive < ARC_DRIVES && hasChanged[arc.fdc.drive]);
 }
@@ -239,6 +252,7 @@ void DSKReset(void) {
     DSKSave();
     arc.fdc.is1770 = true;
     FDCReset(&arc.fdc);
+    if (arc.isLater) UPCReset();
 }
 
 void DSKLatch(void) {
@@ -248,7 +262,7 @@ void DSKLatch(void) {
     if (!(arc.latchB & LATCHB_RUN) && (lastB & LATCHB_RUN)) FDCReset(f);
     lastB = arc.latchB;
     f->drive = FDC_DRIVES - 1;                                                      // None, which has nothing in it
-    for (int i = ARC_DRIVES - 1;i >= 0;i--) if (!(arc.latchA & (1 << i))) f->drive = i;
+    for (int i = ARC_DRIVES - 1;i >= 0;i--) if (!(arc.latchA & (1 << i)) && f->disk[i].trackSize <= TRACK_SIZE) f->drive = i; // (It can't read the others.)
     f->side = (arc.latchA & LATCHA_SIDE) ? 0 : 1;
     f->isSingle = (arc.latchB & LATCHB_SINGLE) != 0;
     _Lines();
@@ -257,12 +271,14 @@ void DSKLatch(void) {
 bool DSKIsReady(void) { return arc.fdc.disk[arc.fdc.drive].data != NULL && !(arc.latchA & LATCHA_MOTOR); }
 
 int64_t KEEPINRAM(DSKNext)(void) {
+    if (arc.isLater) return UPCNext();
     const int64_t next = FDCNext(&arc.fdc);
     return (next > INT64_MAX / 16) ? INT64_MAX : next * US;
 }
 
 void KEEPINRAM(DSKRun)(int64_t now) {
     if (now < DSKNext()) return;
+    if (arc.isLater) { UPCRun(now);return; }
     FDCRun(&arc.fdc,now / US);
     _Lines();
 }

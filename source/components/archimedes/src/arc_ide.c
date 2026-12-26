@@ -17,6 +17,9 @@
 //          $3240000    The ROM, a byte to each word. Bit 0 of the first is its interrupt, which is also IOC's IRQ B bit 5
 //          $3002000    The disk's registers, a word apart, and its other status is $818 after them, as a PC's $3F6 is after $1F0
 //
+//      An A3020 or A4000 has IDE of its own, in the 82C711 (arc_upc.c), with the same registers at a PC's ports. Then there is no
+//      card. An A3010 has neither, so it has the card.
+//
 //      The registers are the usual ones : data (16 bits, on the bus's low half when read and its high when written), error,
 //      count, sector, cylinder (two), drive and head, and status or command. Each sector is read from the file, or written to
 //      it, as it is wanted. A command is done at once, as RISC OS waits for the interrupt or looks at the status.
@@ -62,10 +65,11 @@ const char *IDEWhere(void) { return where; }
 bool IDEIsBusy(void) { return quiet < 5 && file >= 0; }
 
 static bool _Interrupts(void) { return ide.interrupt && !(ide.control & NO_INTERRUPT); }
-static void _Lines(void) { IOCSetB(IRQB_HARD_DISK,_Interrupts()); }
+static void _Lines(void) { IOCSetB(ARCHasIDE() ? IRQB_IDE : IRQB_HARD_DISK,_Interrupts()); }
 
 uint8_t IDEReadROM(uint32_t address) {                                              // Only there if there is a disk
     const uint32_t n = (address & 0xFFFF) >> 2;
+    if (ARCHasIDE()) return 0xFF;
     if (file < 0 || n >= sizeof(cardROM)) return (address & 0xC000) || file < 0 ? 0xFF : 0;
     return cardROM[n] | ((n == 0 && _Interrupts()) ? 1 : 0);
 }
@@ -215,8 +219,12 @@ static void _EndOfBuffer(void) {
 static bool _IsHere(void) { return file >= 0 && !(ide.drive & 0x10); }              // There is no second one.
 
 uint32_t KEEPINRAM(IDERead)(uint32_t address,bool isByte) {
-    const int port = ((address >> 2) & 0x7FF) + 0x1F0;
-    if (file < 0 || (address & 0x3000) != 0x2000 || (port > 0x1F7 && port != 0x3F6)) return isByte ? 0xFF : 0xFFFFFFFF;
+    if (ARCHasIDE() || (address & 0x3000) != 0x2000) return isByte ? 0xFF : 0xFFFFFFFF;
+    return IDEReadPort(((address >> 2) & 0x7FF) + 0x1F0,isByte);
+}
+
+uint32_t KEEPINRAM(IDEReadPort)(int port,bool isByte) {
+    if (file < 0 || (port > 0x1F7 && port != 0x3F6)) return isByte ? 0xFF : 0xFFFFFFFF;
     quiet = 0;
     if (port == 0x1F0) {
         if (!(ide.status & DRQ) || ide.isWriting || !_IsHere()) return 0;
@@ -240,9 +248,12 @@ uint32_t KEEPINRAM(IDERead)(uint32_t address,bool isByte) {
 }
 
 void KEEPINRAM(IDEWrite)(uint32_t address,uint32_t data) {
-    const int port = ((address >> 2) & 0x7FF) + 0x1F0;
+    if (!ARCHasIDE() && (address & 0x3000) == 0x2000) IDEWritePort(((address >> 2) & 0x7FF) + 0x1F0,data);
+}
+
+void KEEPINRAM(IDEWritePort)(int port,uint32_t data) {
     const uint8_t d = data >> 16;
-    if (file < 0 || (address & 0x3000) != 0x2000) return;
+    if (file < 0) return;
     quiet = 0;
     switch (port) {
         case 0x1F0:

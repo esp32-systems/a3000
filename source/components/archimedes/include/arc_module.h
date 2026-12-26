@@ -24,6 +24,8 @@
 #define ARC_DRIVES      (2)
 #define ARC_MAX_SPEED   (16)
 
+typedef enum { ARC_A3000,ARC_A3010,ARC_A3020,ARC_A4000,ARC_MODELS } ARCMODEL;           // All but the first have an ARM250, and an 82C711
+
 typedef enum { ROM_RISCOS3,ROM_RISCOS2,ARC_ROMS } ARCROM;                           // In the order that ARCSetROMs() has them
 
 // *******************************************************************************************
@@ -56,6 +58,7 @@ typedef struct {
 // *******************************************************************************************
 
 #define IRQA_PRINTER    (0x04)
+#define IRQA_INDEX      (0x04)                                                      // The later models' : a disk's hole has gone by
 #define IRQA_FLYBACK    (0x08)
 #define IRQA_POWER_ON   (0x10)
 #define IRQA_TIMER0     (0x20)
@@ -64,6 +67,8 @@ typedef struct {
 #define IRQB_SOUND      (0x02)
 #define IRQB_SERIAL     (0x04)
 #define IRQB_HARD_DISK  (0x20)                                                      // Any expansion card's
+#define IRQB_IDE        (0x08)                                                      // The later models'
+#define IRQB_FLOPPY     (0x10)                                                      // and this
 #define IRQB_CHANGED    (0x10)                                                      // A disk has been taken out, or put in
 #define IRQB_KEY_SENT   (0x40)
 #define IRQB_KEY_IN     (0x80)
@@ -123,6 +128,8 @@ typedef struct {
     IOC ioc;
     VIDC vidc;
     FDC fdc;
+    bool isLater;                                                                   // Not an A3000
+    int videoClock;                                                                 // kHz
     uint8_t latchA,latchB;                                                          // The disks', and the printer's
 } ARCSTATE;
 
@@ -138,7 +145,11 @@ typedef struct {
 bool ARCInitialise(void);                                                           // false if there isn't enough memory
 void ARCSetROMs(ROMFILE *roms);                                                     // In ARCROM's order, before ARCReset()
 const char *ARCMissingROMs(void);                                                   // What it can't start without, or ""
-void ARCSetMemory(int k);                                                           // 1024 or 4096, from the next reset
+void ARCSetModel(int model);                                                        // From the next reset
+int ARCGetModel(void);
+const char *ARCModelName(int model);
+bool ARCHasIDE(void);                                                               // Of its own
+void ARCSetMemory(int k);                                                           // 1024, 2048 or 4096, from the next reset
 int ARCGetMemory(void);
 void ARCSetSystem(int version);                                                     // 3 or 2, RISC OS's, from the next reset
 int ARCGetSystem(void);
@@ -206,11 +217,13 @@ void KEYType(const char *text);
 bool KEYIsTyping(void);
 void KEYHold(uint8_t usbKey);                                                       // While it starts. 0 for none
 void KEYHoldJoystick(uint8_t bits);                                                 // As if a gamepad did
-void KEYSetJoystick(uint8_t bits);
+void KEYSetJoystick(int pad,uint8_t bits);
+uint8_t KEYPortJoystick(int port);                                                  // The A3010's own
 int KEYGetPad(void);                                                                // Which keys a gamepad is : see KEYPadName()
 void KEYSetPad(int n);
 const char *KEYPadName(void);
-#define KEY_PADS        (4)
+#define KEY_PADS        (5)
+#define KEY_PAD_PORT    (4)                                                         // The A3010's joystick ports, and no keys
 enum { JOY_LEFT = 1,JOY_RIGHT = 2,JOY_UP = 4,JOY_DOWN = 8,JOY_FIRE = 16,JOY_SECOND = 32 };
 //      arc_cmos.c
 void CMOSReset(void);
@@ -232,6 +245,8 @@ void DSKRun(int64_t now);
 int64_t DSKNext(void);                                                              // When it next has something to do
 void DSKLatch(void);                                                                // The latches have changed.
 bool DSKIsReady(void);
+bool DSKHasChanged(int drive);                                                      // It has been taken out or put in,
+void DSKSeen(int drive);                                                            // until the head moves
 uint8_t DSKRead(int reg);
 void DSKWrite(int reg,uint8_t data);
 //      arc_ide.c
@@ -244,6 +259,16 @@ void IDEUpdate(void);                                                           
 uint32_t IDERead(uint32_t address,bool isByte);                                     // The card's registers, $3000000 to $3003FFF
 uint8_t IDEReadROM(uint32_t address);                                               // and its ROM
 void IDEWrite(uint32_t address,uint32_t data);
+uint32_t IDEReadPort(int port,bool isByte);                                         // As a PC has them : $1F0 to $1F7, and $3F6
+void IDEWritePort(int port,uint32_t data);
+//      arc_upc.c
+void UPCReset(void);
+uint32_t UPCRead(uint32_t address,bool isByte);                                     // $3010000 to $302FFFF
+void UPCWrite(uint32_t address,uint32_t data);
+int64_t UPCNext(void);
+void UPCRun(int64_t now);
+bool UPCIsBusy(void);
+bool UPCIsHighDensity(void);                                                        // The disk in the drive that is selected is
 //      arc_run.c
 bool ARCUpdate(void);                                                               // Run a frame, if it is time for one
 void ARCSetSpeed(int times);                                                        // 0 is flat out

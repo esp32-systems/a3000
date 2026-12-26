@@ -38,7 +38,7 @@
 
 static int volume = USUAL_VOLUME;
 
-const char *SETCMOSName(void) { return (ARCGetSystem() == 2) ? CMOS_NAME "2" : CMOS_NAME "3"; }
+const char *SETCMOSName(void) { return (ARCGetModel() != ARC_A3000) ? CMOS_NAME "4" : (ARCGetSystem() == 2) ? CMOS_NAME "2" : CMOS_NAME "3"; }
 
 int SETGetVolume(void) { return volume; }
 void SETSetVolume(int percent) { volume = percent;SNDSetVolume(percent); }
@@ -52,6 +52,7 @@ static const struct {
     int (*get)(void);
     void (*set)(int value);
 } settings[] = {
+    { "model",0,ARC_MODELS - 1,ARCGetModel,ARCSetModel },
     { "memory",1024,4096,ARCGetMemory,ARCSetMemory },
     { "riscos",2,3,ARCGetSystem,ARCSetSystem },
     { "turbo",0,1,_GetTurbo,_SetTurbo },

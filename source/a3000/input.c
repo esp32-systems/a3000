@@ -81,14 +81,16 @@ void INPFrame(void) {
 }
 
 void INPUpdate(void) {
-    const HIDGAMEPAD *p = HIDReadGamepad(0);
-    uint8_t bits = 0;
-    if (p != NULL && p->connected) {
-        const int x = (p->dx != 0) ? p->dx * 128 : p->lx,y = (p->dy != 0) ? p->dy * 128 : p->ly;
-        bits = ((x < -DEAD) ? JOY_LEFT : 0) | ((x > DEAD) ? JOY_RIGHT : 0) | ((y < -DEAD) ? JOY_UP : 0) | ((y > DEAD) ? JOY_DOWN : 0) |
-               ((p->a || p->b) ? JOY_FIRE : 0) | ((p->x || p->y) ? JOY_SECOND : 0);
+    for (int i = 0;i < 2;i++) {
+        const HIDGAMEPAD *p = HIDReadGamepad(i);
+        uint8_t bits = 0;
+        if (p != NULL && p->connected) {
+            const int x = (p->dx != 0) ? p->dx * 128 : p->lx,y = (p->dy != 0) ? p->dy * 128 : p->ly;
+            bits = ((x < -DEAD) ? JOY_LEFT : 0) | ((x > DEAD) ? JOY_RIGHT : 0) | ((y < -DEAD) ? JOY_UP : 0) | ((y > DEAD) ? JOY_DOWN : 0) |
+                   ((p->a || p->b) ? JOY_FIRE : 0) | ((p->x || p->y) ? JOY_SECOND : 0);
+        }
+        KEYSetJoystick(i,bits);
     }
-    KEYSetJoystick(bits);
     if (turboWanted) { turboWanted = false;ARCSetTurbo(!ARCGetTurbo()); }
     if (resetWanted) { resetWanted = false;INPRestart(false); }
 }

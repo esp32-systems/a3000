@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      arc_machine.c
-//      Purpose :   The A3000 : what isn't plain memory, resets, and running a frame
+//      Purpose :   The machine : what isn't plain memory, resets, and running a frame
 //      Date :      25th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -21,6 +21,8 @@
 //      is at 0 as well, until something from $2000000 to $33FFFFF is used, or MEMC is told where a page goes.
 //
 //      IOC's bus is bits 16 to 31 when it is written, and a byte that is read is on all four.
+//
+//      All of the times here are in the A3000's cycles, of 8MHz. The later models' ARM250 is at 12MHz, so has half as many again.
 //
 //      Each line is run in pieces, which end when a timer, the keyboard's line or the disk has something to do.
 //
@@ -43,9 +45,9 @@
 ARCSTATE arc;
 
 static ROMFILE *roms;
-static int nextMemory = 4096,nextSystem = 3;
+static int nextMemory = 4096,nextSystem = 3,nextModel = ARC_A3000,model = ARC_A3000;
 static bool turbo = false;
-static int turboRate = 1,rate = 1;                                                  // How many times faster the ARM is
+static int turboRate = 1,rate = 2;                                                  // The ARM's cycles in two of the time's
 static int64_t pieceStart = 0;                                                      // The clock when this piece began,
 static int pieceAsked = 0;                                                          // and the ARM's cycles in it
 static int ranBefore = 0;                                                           // In this piece, an instruction at a time
@@ -57,7 +59,7 @@ int64_t ARCClock(void) { return pieceStart; }
 
 int64_t KEEPINRAM(ARCNow)(void) {
     const int ran = ranBefore + _armAskedFor - _armCycles;                                     // (0, unless the ARM is running)
-    return pieceStart + ((rate == 1) ? ran : ran / rate);
+    return pieceStart + ((rate == 2) ? ran : ran * 2 / rate);
 }
 
 // *******************************************************************************************
@@ -79,7 +81,7 @@ static uint8_t *_Host(uint32_t address) {
 
 static void _Wait(uint32_t address) {                                               // IOC's four speeds. (Roughly)
     static const uint8_t cycles[4] = { 7,6,5,8 };
-    CPUARMAddCycles(cycles[(address >> 19) & 3]);
+    CPUARMAddCycles(arc.isLater ? cycles[(address >> 19) & 3] * 3 / 2 : cycles[(address >> 19) & 3]);
 }
 
 uint32_t KEEPINRAM(CPUARMSlowRead)(uint32_t address,bool isByte) {
@@ -90,6 +92,7 @@ uint32_t KEEPINRAM(CPUARMSlowRead)(uint32_t address,bool isByte) {
         MEMCEndROMAtZero();
         if (address < 0x3000000) return CPUARMSlowRead(address,isByte);
     }
+    if (arc.isLater && address >= 0x3010000 && address < 0x3030000) { CPUARMAddCycles(CARD_WAIT);return UPCRead(address,isByte); }
     if (address < 0x3200000) {                                                      // No other expansion cards
         if ((address & 0x3FFC000) != 0x3000000) return isByte ? 0xFF : 0xFFFFFFFF;
         CPUARMAddCycles(CARD_WAIT);
@@ -116,6 +119,7 @@ void KEEPINRAM(CPUARMSlowWrite)(uint32_t address,uint32_t data,bool isByte) {
         MEMCEndROMAtZero();
         if (address < 0x3000000) { CPUARMSlowWrite(address,data,isByte);return; }
     }
+    if (arc.isLater && address >= 0x3010000 && address < 0x3030000) { CPUARMAddCycles(CARD_WAIT);UPCWrite(address,data);return; }
     if (address < 0x3200000) {
         if ((address & 0x3FFC000) == 0x3000000) { CPUARMAddCycles(CARD_WAIT);IDEWrite(address,data); }
         return;
@@ -199,11 +203,16 @@ void ARCSetROMs(ROMFILE *files) {
 const char *ARCMissingROMs(void) { return (roms[ROM_RISCOS3].data != NULL || roms[ROM_RISCOS2].data != NULL) ? "" : roms[ROM_RISCOS3].name; }
 
 int ARCGetMemory(void) { return nextMemory; }
-void ARCSetMemory(int k) { nextMemory = (k <= 1024) ? 1024 : 4096; }
-int ARCGetSystem(void) { return nextSystem; }
+void ARCSetMemory(int k) { nextMemory = (k <= 1024) ? 1024 : (k <= 2048) ? 2048 : 4096; }
+int ARCGetModel(void) { return nextModel; }
+void ARCSetModel(int n) { nextModel = (n >= 0 && n < ARC_MODELS) ? n : ARC_A3000; }
+const char *ARCModelName(int n) { static const char *const names[ARC_MODELS] = { "A3000","A3010","A3020","A4000" };return names[n]; }
+bool KEEPINRAM(ARCHasIDE)(void) { return model == ARC_A3020 || model == ARC_A4000; }
+int ARCGetSystem(void) { return (nextModel == ARC_A3000) ? nextSystem : 3; }           // (RISC OS 2 is older than the others.)
 void ARCSetSystem(int version) { nextSystem = (version == 2) ? 2 : 3; }
 
 static void _Reset(bool isPowerOn) {
+    arc.videoClock = 24000;
     DSKReset();IDEReset();
     MEMCReset();
     VIDCReset();
@@ -218,7 +227,8 @@ static void _Reset(bool isPowerOn) {
 void ARCPressReset(void) { _Reset(false); }
 
 void ARCReset(void) {
-    ARCROM which = (nextSystem == 2) ? ROM_RISCOS2 : ROM_RISCOS3;
+    model = nextModel;arc.isLater = model != ARC_A3000;
+    ARCROM which = (nextSystem == 2 && !arc.isLater) ? ROM_RISCOS2 : ROM_RISCOS3;
     if (roms[which].data == NULL) which = (which == ROM_RISCOS2) ? ROM_RISCOS3 : ROM_RISCOS2;
     arc.rom = roms[which].data;arc.romSize = roms[which].size;
     arc.ramSize = nextMemory * 1024;
@@ -254,13 +264,13 @@ void ARCAdjustTurbo(int taken,int most) {
  */
 static void KEEPINRAM(_RunFor)(int cycles,int stolen) {
     const int64_t end = pieceStart + cycles;
-    pieceStart += stolen;
+    pieceStart += arc.isLater ? stolen * 2 / 3 : stolen;
     while (pieceStart < end) {
         IOCUpdate(pieceStart);DSKRun(pieceStart);KEYUpdate(pieceStart);
         const int64_t timer = IOCNext(),disk = DSKNext(),next = (timer < disk) ? timer : disk;
         int n = (int)(((next < end) ? next : end) - pieceStart);
         if (n < LEAST_PIECE) n = LEAST_PIECE;
-        pieceAsked = n * rate - overrun;
+        pieceAsked = n * rate / 2 - overrun;
         overrun = 0;
         if (pieceAsked > 0) overrun = EXECUTE(pieceAsked) - pieceAsked; else overrun = -pieceAsked;
         if (overrun < 0) overrun = 0;                                               // (A breakpoint)
@@ -272,7 +282,7 @@ int ARCFrameTime(void) { return (int)((int64_t)frameCycles * 1000000 / ARC_CLOCK
 
 void KEEPINRAM(ARCRunFrame)(bool draw) {
     const int64_t before = pieceStart;
-    rate = turbo ? turboRate : 1;
+    rate = (arc.isLater ? 3 : 2) * (turbo ? turboRate : 1);
     KEYScan();DSKUpdate();IDEUpdate();CMOSUpdate();
     if (draw) { VIDNext()->line = ARC_LINE_START;VIDQueue(); }
     for (int line = 0;line < VIDCFrameLines();line++) {
@@ -286,5 +296,5 @@ void KEEPINRAM(ARCRunFrame)(bool draw) {
     }
     if (draw) VIDEnd();
     frameCycles = (int)(pieceStart - before);
-    ARCGetStatistics()->cycles += (int64_t)frameCycles * rate;
+    ARCGetStatistics()->cycles += (int64_t)frameCycles * rate / 2;
 }

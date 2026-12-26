@@ -61,6 +61,7 @@ static void _Options(void) {
         #endif
         if (strcmp(option,"-turbo") == 0) ARCSetTurbo(true);
         if (value == NULL) continue;
+        if (strcmp(option,"-model") == 0) for (int m = 0;m < ARC_MODELS;m++) if (strcasecmp(value,ARCModelName(m)) == 0) ARCSetModel(m);
         if (strcmp(option,"-memory") == 0) ARCSetMemory(atoi(value));
         if (strcmp(option,"-riscos") == 0) ARCSetSystem(atoi(value));
         if (strcmp(option,"-speed") == 0) speed = atoi(value);

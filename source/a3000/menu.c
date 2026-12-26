@@ -129,8 +129,15 @@ static void _ChangeVolume(int direction) { SETSetVolume((SETGetVolume() / 10 * 1
 static void _Turbo(char *buffer,int size) { snprintf(buffer,size,"%s",ARCGetTurbo() ? "Turbo" : "Real"); }
 static void _ChangeTurbo(int direction) { ARCSetTurbo(!ARCGetTurbo()); }
 
+static void _Model(char *buffer,int size) { snprintf(buffer,size,"%s",ARCModelName(ARCGetModel())); }
+static void _ChangeModel(int direction) {
+    ARCSetModel((ARCGetModel() + direction + ARC_MODELS) % ARC_MODELS);
+    if (ARCGetModel() == ARC_A3010) KEYSetPad(KEY_PAD_PORT); else if (KEYGetPad() == KEY_PAD_PORT) KEYSetPad(0);
+    _Say("Restart it now");
+}
+
 static void _Memory(char *buffer,int size) { snprintf(buffer,size,"%dM",ARCGetMemory() / 1024); }
-static void _ChangeMemory(int direction) { ARCSetMemory((ARCGetMemory() == 1024) ? 4096 : 1024);_Say("Restart it now"); }
+static void _ChangeMemory(int direction) { ARCSetMemory((direction > 0) ? ((ARCGetMemory() == 4096) ? 1024 : ARCGetMemory() * 2) : ((ARCGetMemory() == 1024) ? 4096 : ARCGetMemory() / 2));_Say("Restart it now"); }
 
 static void _System(char *buffer,int size) { snprintf(buffer,size,"%s",(ARCGetSystem() == 2) ? "2.01" : "3.11"); }
 static void _ChangeSystem(int direction) { ARCSetSystem((ARCGetSystem() == 2) ? 3 : 2);_Say("Restart it now"); }
@@ -146,6 +153,7 @@ static void _BrowseHard(void) { _Browse(HARD); }
 static const ITEM items[] = {
     { "Restart",NULL,NULL,_Reset },
     { "Start the disk",NULL,NULL,_StartDisk },
+    { "Model",_Model,_ChangeModel,NULL },
     { "RISC OS",_System,_ChangeSystem,NULL },
     { "Memory",_Memory,_ChangeMemory,NULL },
     { "RESET button",NULL,NULL,_PressReset },

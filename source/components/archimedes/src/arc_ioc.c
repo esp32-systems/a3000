@@ -86,12 +86,13 @@ bool IOCKeyboardByte(uint8_t byte) {
 }
 
 /**
- * @brief      The control lines. C0 is the clock chip's data, C1 its clock, C2 that a disk drive is ready, and C5 mutes the sound.
+ * @brief      The control lines. C0 is the clock chip's data, C1 its clock, C2 that a disk drive is ready (or on the later
+ *             models that its disk is of 1.6M), and C5 mutes the sound.
  */
 static uint8_t _Control(void) {
     uint8_t lines = ioc.control | 0x18;
     if (!CMOSData()) lines &= ~0x01;
-    if (!DSKIsReady()) lines &= ~0x04;
+    if (arc.isLater ? !UPCIsHighDensity() : !DSKIsReady()) lines &= ~0x04;
     return lines | 0x40 | (ioc.isFlyback ? 0x80 : 0);
 }
 

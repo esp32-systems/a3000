@@ -80,7 +80,7 @@ static struct {
 } kbd;
 
 static uint8_t codes[256];                                                          // For each of the PC's keys. $FF for none
-static uint8_t held = 0,pads = 0,heldPads = 0,typedKey = 0;                         // USB keys, but for the pads
+static uint8_t held = 0,pads = 0,secondPad = 0,heldPads = 0,typedKey = 0;                         // USB keys, but for the pads
 static bool typedShift = false;
 static int padKeys = 0;
 
@@ -199,12 +199,21 @@ static const struct { const char *name;uint8_t keys[6]; } padSets[KEY_PADS] = { 
     { "Z X ' / Return",{ KEY_Z,KEY_X,KEY_APOSTROPHE,KEY_SLASH,KEY_ENTER,KEY_SPACE } },
     { "Z X ; . Space",{ KEY_Z,KEY_X,KEY_SEMICOLON,KEY_DOT,KEY_SPACE,KEY_ENTER } },
     { "Z X K M Return",{ KEY_Z,KEY_X,KEY_K,KEY_M,KEY_ENTER,KEY_SPACE } },
-    { "Cursors, Space",{ KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_SPACE,KEY_ENTER } }
+    { "Cursors, Space",{ KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_SPACE,KEY_ENTER } },
+    { "The A3010's ports",{ 0 } }
 };
 int KEYGetPad(void) { return padKeys; }
 void KEYSetPad(int n) { padKeys = (n + KEY_PADS) % KEY_PADS; }
 const char *KEYPadName(void) { return padSets[padKeys].name; }
-void KEYSetJoystick(uint8_t bits) { pads = bits; }
+void KEYSetJoystick(int pad,uint8_t bits) { if (pad == 0) pads = bits; else secondPad = bits; }
+
+/**
+ * @brief      The later models' joystick port. Up, down, left, right and fire are 0 when they are pressed, and its top bits are 011.
+ */
+uint8_t KEYPortJoystick(int port) {
+    const uint8_t b = (port == 0) ? (uint8_t)((padKeys == KEY_PAD_PORT ? pads : 0) | heldPads) : (padKeys == KEY_PAD_PORT) ? secondPad : 0;
+    return 0x7F & ~(((b & JOY_UP) ? 1 : 0) | ((b & JOY_DOWN) ? 2 : 0) | ((b & JOY_LEFT) ? 4 : 0) | ((b & JOY_RIGHT) ? 8 : 0) | ((b & (JOY_FIRE | JOY_SECOND)) ? 16 : 0));
+}
 void KEYHoldJoystick(uint8_t bits) { heldPads = bits; }
 void KEYHold(uint8_t usbKey) { held = usbKey; }
 
@@ -215,7 +224,7 @@ void KEYScan(void) {
     _Type();
     for (int k = 0;k < 256;k++) if (codes[k] != 0xFF && (KBDIsUSBKeyDown(k) || (k != 0 && (k == held || k == typedKey)))) now[codes[k]] = true;
     if (typedShift) now[codes[KEY_LEFTSHIFT]] = true;
-    for (int i = 0;i < 6;i++) if ((pads | heldPads) & (1 << i)) now[codes[padSets[padKeys].keys[i]]] = true;
+    for (int i = 0;i < 6 && padKeys != KEY_PAD_PORT;i++) if ((pads | heldPads) & (1 << i)) now[codes[padSets[padKeys].keys[i]]] = true;
     int32_t x,y,buttons;
     HIDGetMouseStatus(&x,&y,&buttons);
     if (buttons & 1) now[BUTTON_KEYS] = true;

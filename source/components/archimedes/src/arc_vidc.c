@@ -43,8 +43,8 @@ void VIDCWrite(uint32_t d) {
 }
 
 int VIDCLineCycles(void) {
-    static const int rates[4] = { 8,12,16,24 };                                     // MHz
-    const int cycles = (int)(FIELD(HCR) * 2 + 2) * (ARC_CLOCK / 1000000) / rates[vidc.control & 3];
+    static const int parts[4] = { 2,3,4,6 };                                        // Of 6 : 8, 12, 16 and 24MHz, unless its clock is another
+    const int cycles = (int)((int64_t)(FIELD(HCR) * 2 + 2) * (ARC_CLOCK / 1000) * 6 / (arc.videoClock * parts[vidc.control & 3]));
     return (cycles < 128) ? USUAL_LINE : cycles;
 }
 
