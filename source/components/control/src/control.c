@@ -416,11 +416,12 @@ static void _Run(void) {
 }
 
 static void _Reset(void) {
-    uint32_t memory;
-    if (_Number(1,&memory)) ARCSetMemory(memory);
+    uint32_t memory,model;
+    if (_Number(1,&memory) && memory != 0) ARCSetMemory(memory);
+    if (_Number(2,&model)) ARCSetModel(model);
     if (ARCMissingROMs()[0] != '\0') { _Error("it has no ROM",0);return; }
     ARCReset();
-    _Reply("OK");_AddText(" %X",ARCGetMemory());
+    _Reply("OK");_AddText(" %X",ARCGetMemory());_AddText(" %X",ARCGetModel());
 }
 
 static void _Statistics(void) {

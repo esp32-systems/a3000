@@ -448,7 +448,8 @@ def Main():
   mkdir <dir>                   make a directory
   roms [local dir]              put the ROMs in /roms/a3000 (from build/roms/a3000)
 
-  reset [1024 | 4096]           turn it off and on, perhaps with that much memory (K)
+  reset [memory] [model]        turn it off and on, perhaps with that much (1024, 2048 or 4096 K), or
+                                as another : a3000, a3010, a3020 or a4000
   resetkey                      press the reset button
   sound                         what was played in the last 10ms
   disk [drive] [name | -]       what is in the drives (0, 1, and 4 : the hard disk), or change it
@@ -540,9 +541,14 @@ def Run(link,words,args):
         Need(words,1,1,"mkdir <dir>")
         storage.MakeDirectory(words[0])
     elif command == "reset":
-        Need(words,0,1,"reset [1024 | 4096]")
-        if words and words[0] not in ("1024","4096"): raise ControlError("reset [1024 | 4096]")
-        link.Command("RESET",*[ "{0:X}".format(int(w)) for w in words ])
+        usage,models = "reset [1024 | 2048 | 4096] [a3000 | a3010 | a3020 | a4000]",("a3000","a3010","a3020","a4000")
+        Need(words,0,2,usage)
+        memory,model = 0,None
+        for w in words:
+            if w in ("1024","2048","4096"): memory = int(w)
+            elif w.lower() in models: model = models.index(w.lower())
+            else: raise ControlError(usage)
+        link.Command("RESET","{0:X}".format(memory),*([] if model is None else [ str(model) ]))
     elif command == "resetkey":
         Need(words,0,0,"resetkey")
         link.Command("RESETKEY")
