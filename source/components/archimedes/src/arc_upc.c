@@ -302,6 +302,7 @@ void KEEPINRAM(UPCRun)(int64_t now) {
         if (id == NULL) _End(ST0_ABNORMAL,ST1_NO_MARK,0);
         else { upc.turn = (int)(id - track);memcpy(upc.command + 2,id,4);_End(0,0,0); }
     } else if (upc.isFormatting) { if (upc.idCount < upc.command[3] * 4 && upc.idCount < (int)sizeof(upc.ids)) upc.request = true; else _Format(); }
+    else if (upc.sector == NULL && upc.isLast) _End(0,0,0);
     else if (upc.sector == NULL) { _StartSector();if (upc.sector != NULL && upc.phase == MOVING && !upc.isWriting) upc.nextAt = now + upc.period; }
     else if (upc.position >= upc.size || upc.isLast) _NextSector();
     else { if (!upc.isWriting) upc.held = upc.sector[upc.position++];upc.request = true; }
@@ -315,9 +316,10 @@ void KEEPINRAM(UPCRun)(int64_t now) {
 // *******************************************************************************************
 
 static uint8_t _Byte(bool isRead,uint8_t d,bool isLast) {                           // One of a disk's goes
-    if (upc.phase != MOVING || !upc.request) return 0xFF;
+    if (upc.phase != MOVING) return 0xFF;
+    if (isLast) upc.isLast = true;                                                  // (RISC OS may say so after the last one, with no other asked for.)
+    if (!upc.request) return 0xFF;
     upc.request = false;
-    if (isLast) upc.isLast = true;
     if (isRead) d = upc.held;
     else if (upc.isFormatting) upc.ids[upc.idCount++] = d;
     else if (upc.sector != NULL && upc.position < upc.size) upc.sector[upc.position++] = d;
