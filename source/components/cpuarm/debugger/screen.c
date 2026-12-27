@@ -132,10 +132,25 @@ static void _Memory(int top) {
 }
 
 /**
+ * @brief      A line about the machine : names and values in turn, with a tab before each change. The spaces between them, that
+ *             put them in columns, are in it.
+ */
+static void _Described(int row,char *text) {
+    int col = 0,colour = DBG_ADDRESS;
+    while (text != NULL) {
+        char *tab = strchr(text,'\t');
+        if (tab != NULL) *tab++ = '\0';
+        _Text(col,row,text,colour,DBG_BACKGROUND);
+        col += strlen(text);text = tab;
+        colour = (colour == DBG_ADDRESS) ? DBG_DATA : DBG_ADDRESS;
+    }
+}
+
+/**
  * @brief      Fill the grid with the debugger screen.
  */
 void DBGDrawScreen(void) {
-    char buffer[80];
+    char buffer[96];
     for (int row = 0;row < GRID_HEIGHT;row++) {
         for (int col = 0;col < GRID_WIDTH;col++) {
             dbgGrid[row][col].character = ' ';
@@ -146,8 +161,8 @@ void DBGDrawScreen(void) {
     _Registers(52);
     for (int line = 0;line < 2;line++) {
         (*dbg.machine->describe)(line,buffer,sizeof(buffer));
-        _Text(0,21 + line,buffer,DBG_ADDRESS,DBG_BACKGROUND);
+        _Described(21 + line,buffer);
     }
     _Memory(24);
-    _Text(0,33,"F1 reset 2 PC 5 run 6 stop 7 step 8 over 9 break",DBG_ADDRESS,DBG_BACKGROUND);
+    _Text(0,33,"F1 reset 2 PC 5 run 7 step 8 over 9 break",DBG_ADDRESS,DBG_BACKGROUND);
 }

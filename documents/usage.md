@@ -85,6 +85,20 @@ F12 is RISC OS's own : it gives a `*` to type a command at, and Return by itself
 
 A gamepad is keys, and the menu has which. On the A3010 it is a joystick instead, and a second gamepad is the other one. Games written before 1992 don't know of those, so choose keys for them.
 
+## The debugger
+
+| | |
+| --- | --- |
+| Scroll Lock | Stop, and run again |
+| F5, Escape | Run |
+| F7, F8 | One instruction, or over a call |
+| F9 | A breakpoint at the top line, or none |
+| F2 | Back to where it is |
+| F1 | Restart |
+| 0-9, A-F | The code's address. With Shift, the memory's |
+| Up, Down | The memory, a screenful back or on |
+| Tab, held | The picture |
+
 ## The menu
 
 - **Model**, **Monitor**, **RISC OS** and **Memory** change when you choose Restart, and what was in the memory is lost.
@@ -105,3 +119,11 @@ A disk's file is changed when the A3000 changes the disk, about a second after i
 | 720K, and others with 512 byte sectors | A PC's or an Atari ST's, which RISC OS 3 reads. 1.44M ones are for the later models |
 
 A new one is a file of 819200 zeros, or 1638400 for 1.6M. RISC OS formats it.
+
+## Controlling it from the PC
+
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
+
+```
+control.py shot   save the display, as shot.png
+```

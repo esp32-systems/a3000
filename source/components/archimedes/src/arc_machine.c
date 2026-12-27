@@ -161,10 +161,10 @@ static int _RunARM(int cycles) {
 }
 static void _Describe(int line,char *buffer,int size) {
     const MEMC *m = &arc.memc;const IOC *i = &arc.ioc;
-    if (line == 0) snprintf(buffer,size,"MEMC %05X pages %dK video %05X from %05X to %05X sound %05X",(unsigned)m->control,4 << (m->pageShift - 12),
-                            (unsigned)m->vinit,(unsigned)m->vstart,(unsigned)m->vend,(unsigned)m->sptr);
-    else snprintf(buffer,size,"IOC  IRQ A %02X/%02X B %02X/%02X FIQ %02X/%02X control %02X timers %04X %04X",i->statusA,i->maskA,i->statusB,i->maskB,
-                  i->statusF,i->maskF,i->control,i->timer[0].latch,i->timer[1].latch);
+    if (line == 0) snprintf(buffer,size,"MEMC  \t%05X  \tpages \t%3dK   \tvideo \t%05X  \tfrom  \t%05X  \tto \t%05X \tsnd \t%05X",(unsigned)m->control,
+                            4 << (m->pageShift - 12),(unsigned)m->vinit,(unsigned)m->vstart,(unsigned)m->vend,(unsigned)m->sptr);
+    else snprintf(buffer,size,"IRQ A \t%02X/%02X  \tIRQ B \t%02X/%02X  \tFIQ   \t%02X/%02X  \tIOC   \t%02X     \ttimer \t%04X %04X",i->statusA,i->maskA,
+                  i->statusB,i->maskB,i->statusF,i->maskF,i->control,i->timer[0].latch,i->timer[1].latch);
 }
 static DBGMACHINE debugged = { .peek = ARCPeek,.describe = _Describe,.run = _RunARM,.reset = ARCPressReset };
 void ARCSetIdle(void (*idle)(void)) { debugged.idle = idle;DBGSetMachine(&debugged); }

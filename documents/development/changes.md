@@ -1,5 +1,11 @@
 # Changes, newest first
 
+## Not released yet
+
+- **`control.py` is the same in every one of these emulators.** What is only for this one is in `machine.py`, beside it. All the commands are in `documents/control.md`. Some have changed : `run` takes its frames in decimal. It can `try` a file from the PC, and `shot` takes PNG or PPM.
+- **The debugger's keys are the same in every one of these emulators.** Up and Down move its memory, and Escape runs it. F6 and the Windows key do nothing now : Scroll Lock stops it. They are all in `documents/usage.md`.
+- **The debugger's names are green and its values cyan**, in columns.
+
 ## 26th December 2026 : version 1.3
 
 - **The A3010, A3020 and A4000** : "Model" in the menu, `-model`, or `reset a3010` in `control.py`. They have an ARM250, 1.6M disks, and can have a VGA monitor ("Monitor", or `-vga`). The A3010 has joysticks, and the other two a hard disk of their own. They need no other ROM.
