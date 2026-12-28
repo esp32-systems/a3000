@@ -1,5 +1,9 @@
 # Changes, newest first
 
+## 28th December 2026 : version 1.6
+
+- **The menu's lists start in `/acorn-archimedes`**, if it is there and nothing has been chosen yet, and not at the top of the card.
+
 ## 28th December 2026 : version 1.5
 
 - **On the SD card, everything is in `/acorn-archimedes`** : the ROMs in `/acorn-archimedes/system`, which were in `/roms`. It was `/a3000` for the rest. Move yours, or it won't find them.
