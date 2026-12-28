@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Its directories on the SD card have the same name as the project** : `/a3000` is now `/acorn-archimedes`, and `/roms/a3000` is `/roms/acorn-archimedes`. Rename yours, or it won't find your files.
+- **On the SD card, everything is in `/acorn-archimedes`** : the ROMs in `/acorn-archimedes/system`, which were in `/roms`. It was `/a3000` for the rest. Move yours, or it won't find them.
 
 ## 28th December 2026 : version 1.4
 
