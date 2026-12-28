@@ -105,7 +105,7 @@ A gamepad is keys, and the menu has which. On the A3010 it is a joystick instead
 - **RESET button** is the one at the back of the keyboard.
 - **ARM** : "Turbo" gives the ARM all the time that there is. The clock, sound and picture stay as they were.
 
-What you choose is kept, with the disks, in `a3000.cfg`. RISC OS keeps its own settings in `a3000.cmos3` (or `2`). The later models' are in `a3000.cmos4`. Delete that and it sets itself up again. On the board they are in `/a3000`.
+What you choose is kept, with the disks, in `a3000.cfg`. RISC OS keeps its own settings in `a3000.cmos3` (or `2`). The later models' are in `a3000.cmos4`. Delete that and it sets itself up again. On the board they are in `/acorn-archimedes`.
 
 ## Disks
 

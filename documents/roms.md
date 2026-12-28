@@ -2,7 +2,7 @@
 
 They aren't included, as they are copyright.
 
-**Put them in `/roms/a3000` on the SD card.** On a PC that is `roms/a3000`, in the directory that the program is in, or `build/roms/a3000` if you built it yourself.
+**Put them in `/roms/acorn-archimedes` on the SD card.** On a PC that is `roms/acorn-archimedes`, in the directory that the program is in, or `build/roms/acorn-archimedes` if you built it yourself.
 
 | File | Size | | SHA-256 of the one that was tried |
 | --- | --- | --- | --- |

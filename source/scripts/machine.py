@@ -19,7 +19,7 @@ from control import *
 
 NAME = "the A3000"
 GREETING = "ARCCONTROL"
-ROMS = "a3000"
+ROMS = "acorn-archimedes"
 HAS = "turbo sound network profile regs load type joy mouse"
 FRAME_RATE = 50.08   # Frames a second, usually
 REGISTERS = [ "R{0}".format(n) for n in range(15) ] + [ "PC","PSR" ]

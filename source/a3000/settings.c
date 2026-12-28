@@ -29,9 +29,9 @@
 #define FILE_NAME       "/a3000.cfg"
 #define CMOS_NAME       "/a3000.cmos"
 #else
-#define DIRECTORY       "/a3000"
-#define FILE_NAME       "/a3000/a3000.cfg"                                         // The rest of the card is for other things.
-#define CMOS_NAME       "/a3000/a3000.cmos"
+#define DIRECTORY       "/acorn-archimedes"
+#define FILE_NAME       "/acorn-archimedes/a3000.cfg"                                         // The rest of the card is for other things.
+#define CMOS_NAME       "/acorn-archimedes/a3000.cmos"
 #endif
 #define FILE_SIZE       (2048)                                                      // The most that is read
 #define USUAL_VOLUME    (70)

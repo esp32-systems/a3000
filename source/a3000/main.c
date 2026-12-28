@@ -132,7 +132,7 @@ int MAINPROGRAM(void) {
     SNDInitialise();
     NETInitialise();
     if (!ARCInitialise()) { LOG("Not enough memory");return 1; }
-    if (!ROMLoad("a3000",roms,CTLUpdate)) return 1;
+    if (!ROMLoad("acorn-archimedes",roms,CTLUpdate)) return 1;
     ARCSetROMs(roms);
     const bool hasSound = AUDInitialise(SNDGetSampleFrequency());
     INPInitialise();
