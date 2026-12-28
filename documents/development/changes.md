@@ -1,6 +1,6 @@
 # Changes, newest first
 
-## Not released yet
+## 28th December 2026 : version 1.5
 
 - **On the SD card, everything is in `/acorn-archimedes`** : the ROMs in `/acorn-archimedes/system`, which were in `/roms`. It was `/a3000` for the rest. Move yours, or it won't find them.
 
