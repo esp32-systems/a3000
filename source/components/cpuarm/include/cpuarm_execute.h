@@ -21,6 +21,8 @@
 //      -   An address of 64MB or more is an address exception.
 //      -   A word from an address that isn't a multiple of 4 is rotated, so that the byte there is at the bottom.
 //      -   A load or store that aborts still writes the base back. LDM loads nothing after it.
+//      -   The next two instructions have been fetched already. So one that is stored over is still run as it was, the first time.
+//          Elite writes over its next instruction, to run away from anyone who copies what it does.
 //      -   There is no SWP, unless CPUARM_SWP is 1 (for an ARM2aS, or an ARM3).
 //
 //      What is used all the time is in CPUARMExecute()'s own variables, so that the compiler keeps it in registers :
@@ -164,6 +166,15 @@ static uint32_t KEEPINRAM(_ShiftRegister)(uint32_t op,uint32_t value,int amount,
       if (LIKELY(((_t ^ page) >> CPUARM_PAGE_SHIFT) == 0)) { ip = (const uint32_t *)((uintptr_t)_t - delta);goto next; } \
       target = _t;goto newPage; }
 
+//
+//      Is what is stored, at address, over either of the next two instructions ? Then they are run from fetched[], as they
+//      were. No page is NO_PAGE, so any jump from there finds its page again.
+//
+#define IS_OVER_NEXT(size)  (PC_NEXT + 4 - (address & ~3u) < (uint32_t)(size) + 4)
+#define KEEP_FETCHED()      { fetchedCount = (pageEnd - ip < 2) ? (int)(pageEnd - ip) : 2; \
+                              for (int _i = 0;_i < fetchedCount;_i++) fetched[_i] = ip[_i]; }
+#define NO_PAGE             (0xFFFFFFFF)
+
 #define EXCEPTION(v_,mode_,link_) { vector = (v_);newMode = (mode_);link = (link_);goto exception; }
 
 //
@@ -258,6 +269,7 @@ static uint32_t KEEPINRAM(_ShiftRegister)(uint32_t op,uint32_t value,int amount,
         if (UNLIKELY(rd == 15)) { cycles -= 1 + CPUARM_NCYCLE;JUMP(value); } \
         r[rd] = value; \
     } else { \
+        if (UNLIKELY(IS_OVER_NEXT(4))) goto storeOverNext; \
         const uint32_t value = UNLIKELY(rd == 15) ? (PC_NEXT + 8) | PSR_NOW : r[rd]; \
         if ((WHAT) & 4) *(uint8_t *)ON_HOST = value; else *(uint32_t *)(ON_HOST & ~(uintptr_t)3) = value; \
         cycles -= 2 * CPUARM_NCYCLE - 1; \
@@ -319,7 +331,8 @@ int KEEPINRAM(CPUARMExecute)(int count) {
     const uint32_t *ip = NULL,*pageEnd = NULL;
     uintptr_t delta = 0,reading,writing;
     uint32_t op,n,z,c,v,psr,page = 0,target = cpuarm.pc,address,moved,vector,link;
-    int cycles = count,newMode,fetchCycles = 1;
+    int cycles = count,newMode,fetchCycles = 1,fetchedCount = 0;
+    uint32_t fetched[2];
 
     _armCycles = _armAskedFor = count;
     cpuarm.breakHit = false;
@@ -353,6 +366,7 @@ newPage:
         pageEnd = (const uint32_t *)((uintptr_t)page + CPUARM_PAGE_SIZE - delta);
         fetchCycles = (entry & CPUARM_IS_ROM) ? cpuarm.romCycles : 1;
     }
+fetch:
     op = *ip++;                                                                     // (There is always one to do here.)
     cycles -= fetchCycles;
     if ((op >> 28) != 14) goto *conditions[op >> 28];
@@ -363,6 +377,7 @@ next:
     NEXT
 
 outOfTime:
+    if (UNLIKELY(page == NO_PAGE && ip != pageEnd)) goto fetch;                     // (What is in fetched[] would be forgotten.)
     target = PC_NEXT & CPUARM_PC_MASK;
     goto stopped;
 endOfPage:
@@ -443,6 +458,8 @@ block: {                                                                        
         if (op & 0x8000) { cycles -= 1 + CPUARM_NCYCLE;JUMP(*m); }
     } else {
         cycles -= registers + 2 * CPUARM_NCYCLE - 2;
+        const bool isOver = IS_OVER_NEXT(registers * 4);
+        if (UNLIKELY(isOver)) KEEP_FETCHED()
         bool isFirst = (op & 0x00200000) && rn != 15;                               // The base is written after the first is stored.
         for (;list != 0;list >>= 1,to++) if (list & 1) {
             *m++ = *to;
@@ -450,6 +467,7 @@ block: {                                                                        
         }
         if (op & 0x8000) *m = (PC_NEXT + 8) | PSR_NOW;
         if (UNLIKELY(isFirst)) r[rn] = moved;
+        if (UNLIKELY(isOver)) goto runFetched;
     }
     goto next;
 }
@@ -503,6 +521,22 @@ writePSR:                                                                       
     _CPUARMWritePSR(link);
     GET_FLAGS();
     goto changed;
+
+storeOverNext: {                                                                    // address and moved are set.
+        const int rd = (op >> 12) & 15;
+        const uint32_t value = (rd == 15) ? (PC_NEXT + 8) | PSR_NOW : r[rd];
+        const uintptr_t entry = cpuarmMap[address >> CPUARM_PAGE_SHIFT];
+        KEEP_FETCHED()
+        if (op & 0x00400000) *(uint8_t *)ON_HOST = value; else *(uint32_t *)(ON_HOST & ~(uintptr_t)3) = value;
+        cycles -= 2 * CPUARM_NCYCLE - 1;
+        WRITE_BACK
+    }
+runFetched:
+    if (fetchedCount == 0) goto next;                                               // (It is in the next page.)
+    target = PC_NEXT;
+    ip = fetched;pageEnd = fetched + fetchedCount;page = NO_PAGE;
+    delta = (uintptr_t)target - (uintptr_t)ip;
+    goto fetch;
 
 slowSingle: {                                                                       // address and moved are set.
         const int rd = (op >> 12) & 15;

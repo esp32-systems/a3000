@@ -805,6 +805,36 @@ fiq1:   teqp    r12,#0                                  @ F clear : taken
         CHECK   r0,(fiq1+8)
         POOL
 
+@ ------------------------------------------------------------------- Storing over what has been fetched
+
+pipe1:  ldr     r1,=0xE3A00055                          @ mov r0,#&55, over the next : the old one is run,
+        str     r1,over1
+over1:  mov     r0,#0x11
+        CHECK   r0,0x11
+        ldr     r0,over1                                @ but it is there
+        CHECK   r0,0xE3A00055
+        str     r1,over2                                @ The one after next
+        mov     r0,#0x22
+over2:  mov     r0,#0x33
+        CHECK   r0,0x33
+        str     r1,over3                                @ The third is run as it is now.
+        mov     r0,#0x22
+        mov     r0,#0x44
+over3:  mov     r0,#0x66
+        CHECK   r0,0x55
+        mov     r2,r1                                   @ Two at once
+        adr     r3,over4
+        stmia   r3,{r1,r2}
+over4:  mov     r0,#0x77
+        add     r0,r0,#1
+        CHECK   r0,0x78
+        b       pipe2
+        .ltorg
+pipe2:  str     r1,over5                                @ A branch that was fetched is still taken.
+over5:  b       pipe3
+        NEVER
+pipe3:
+
 @ ------------------------------------------------------------------- The end
 
         SETPSR  0x0C000003

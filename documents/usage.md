@@ -44,6 +44,8 @@ Most disks have their game as an icon. Click on the drive, at the left of the ic
 
 Some disks start by themselves : for those, choose "Start the disk" in the menu.
 
+Open the disk's window before you start a game from it. Many want RISC OS to have seen their `!System`, or their icon. Some only put an icon at the right of the icon bar : click on it.
+
 Old games may not like RISC OS 3. Try the A3000 with 2.01, or 1M of memory.
 
 RISC OS uses all three of the mouse's buttons : left chooses, the middle one is always for a menu, and right is "adjust".

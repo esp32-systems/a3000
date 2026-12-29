@@ -1,5 +1,9 @@
 # Changes, newest first
 
+## Since version 1.6
+
+- **Elite runs.** It writes over an instruction that the ARM has already fetched, to stop copies. The next two are now run as they were when they were fetched.
+
 ## 28th December 2026 : version 1.6
 
 - **The menu's lists start in `/acorn-archimedes`**, if it is there and nothing has been chosen yet, and not at the top of the card.

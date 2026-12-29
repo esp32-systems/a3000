@@ -6,7 +6,7 @@ On the PC, 25th and 26th December 2026, unless it says otherwise. Nobody has lis
 
 | | |
 | --- | --- |
-| Its own checks, assembled by GNU as | 160 of 160, and 163 of 163 with SWP |
+| Its own checks, assembled by GNU as | 165 of 165, and 168 of 168 with SWP |
 | 24 million random instructions, against the slower one that it replaced | All the same : registers, flags, memory and cycles |
 
 ## RISC OS
