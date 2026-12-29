@@ -3,6 +3,7 @@
 ## Since version 1.6
 
 - **Elite runs.** It writes over an instruction that the ARM has already fetched, to stop copies. The next two are now run as they were when they were fetched.
+- **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
 
 ## 28th December 2026 : version 1.6
 
