@@ -1,13 +1,13 @@
 # Changes, newest first
 
-## Since version 1.6
+## 29th December 2026 : version 1.6
 
+- **On the SD card, the ROMs go in `/systems/roms/acorn-archimedes`**, which were in `/acorn-archimedes/system`. Move yours, or it won't find them.
 - **Elite runs.** It writes over an instruction that the ARM has already fetched, to stop copies. The next two are now run as they were when they were fetched.
 - **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
-
-## 28th December 2026 : version 1.6
-
 - **The menu's lists start in `/acorn-archimedes`**, if it is there and nothing has been chosen yet, and not at the top of the card.
+- **The lists of files show everything.** What can't be used here is grey, after the rest.
+- The menu has no "Start the disk", as it couldn't be relied on. `usage.md` says how to start one.
 
 ## 28th December 2026 : version 1.5
 

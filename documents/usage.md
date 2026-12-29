@@ -42,8 +42,6 @@ It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
 
 Most disks have their game as an icon. Click on the drive, at the left of the icon bar, then double-click the game. If it says that it needs `!System`, open a disk that has `!System` first.
 
-Some disks start by themselves : for those, choose "Start the disk" in the menu.
-
 Open the disk's window before you start a game from it. Many want RISC OS to have seen their `!System`, or their icon. Some only put an icon at the right of the icon bar : click on it.
 
 Old games may not like RISC OS 3. Try the A3000 with 2.01, or 1M of memory.

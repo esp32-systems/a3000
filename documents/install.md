@@ -28,7 +28,7 @@ If you build it yourself, the file is `source/a3000/build/board/p4/firmware.fact
 
 ### Adding the ROM
 
-Put the board's SD card in your PC. Create a folder on it called `acorn-archimedes`, and inside that a folder called `system`. Copy `riscos311.rom` into the `system` folder, then put the card back in the board and restart it.
+Put the board's SD card in your PC. Create a folder on it called `systems`, inside that one called `roms`, and inside that one called `acorn-archimedes`. Copy `riscos311.rom` into the `acorn-archimedes` folder, then put the card back in the board and restart it.
 
 If it is missing, the screen says so, and the emulator starts when it is there. RISC OS takes about 18 seconds to start, and 8 more the first time.
 
