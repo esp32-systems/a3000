@@ -19,7 +19,7 @@ BUILD   = build
 AS      = arm-none-eabi-as
 OBJCOPY = arm-none-eabi-objcopy
 CC      = gcc
-CFLAGS  = -O2 -DRUNTIME -Wall -Wextra -Wno-unused-function -I../include -I../../common/include
+CFLAGS  = -O2 -DRUNTIME -Wall -Wextra -Wno-unused-function -I../include -I../../../shared/systems/common/include
 
 .PHONY: all test trace clean
 
