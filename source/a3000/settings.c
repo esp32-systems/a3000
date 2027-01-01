@@ -29,9 +29,9 @@
 #define FILE_NAME       "/a3000.cfg"
 #define CMOS_NAME       "/a3000.cmos"
 #else
-#define DIRECTORY       "/acorn-archimedes"
-#define FILE_NAME       "/acorn-archimedes/a3000.cfg"                                         // The rest of the card is for other things.
-#define CMOS_NAME       "/acorn-archimedes/a3000.cmos"
+#define DIRECTORY       "/software/acorn-archimedes"
+#define FILE_NAME       "/software/acorn-archimedes/a3000.cfg"                      // The rest of the card is for other things.
+#define CMOS_NAME       "/software/acorn-archimedes/a3000.cmos"
 #endif
 #define FILE_SIZE       (2048)                                                      // The most that is read
 #define USUAL_VOLUME    (70)
@@ -99,7 +99,7 @@ bool SETSave(void) {
         if (DSKWhere(i)[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"drive%d %s\n",i,DSKWhere(i));
     if (IDEWhere()[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"hard %s\n",IDEWhere());
     if (size >= (int)sizeof(data)) return false;
-    if (STGIsAvailable()) FSCreateDirectory(DIRECTORY);                             // A new card hasn't got it.
+    if (STGIsAvailable()) FSCreateDirectory("/software"),FSCreateDirectory(DIRECTORY); // A new card hasn't got it.
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_WRITE | FSMODE_CREATE) : -1;
     if (h < 0) return false;
     bool ok = FSWrite(h,data,size) == size;

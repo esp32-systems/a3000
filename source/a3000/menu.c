@@ -92,7 +92,7 @@ static bool drawBox = true;                                                     
  */
 static void _StartAtHome(void) {
     FSOBJECTINFO info;
-    if (strcmp(directory,"/") == 0 && FSStatus("/acorn-archimedes",&info) >= 0 && info.isDirectory) strcpy(directory,"/acorn-archimedes");
+    if (strcmp(directory,"/") == 0 && FSStatus("/software/acorn-archimedes",&info) >= 0 && info.isDirectory) strcpy(directory,"/software/acorn-archimedes");
 }
 
 static void _Open(void);
