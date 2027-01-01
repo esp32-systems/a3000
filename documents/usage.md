@@ -23,6 +23,8 @@ It needs a C compiler, CMake and SDL3. `build/a3000 --help` lists the options.
 
 | | |
 | --- | --- |
+| `<file>` | Start this file, from anywhere on the PC. It can be before or after the options |
+| `-start <file>` | Start one that is on the storage |
 | `-load <file>` | A disk from the PC, in drive 0, and start it (as with SHIFT held) |
 | `-0 <path>` `-1 <path>` | A disk on the storage, in that drive |
 | `-hard <path>` | A hard disk on the storage : see below |
